@@ -7,4 +7,5 @@
     <color name="book_bg">#FFF7F4EC</color>
     <color name="book_text">#FF333333</color>
     <color name="scrim">#99000000</color>
+    <color name="ic_launcher_background">#FF3A5470</color>
 </resources>

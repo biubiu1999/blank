@@ -29,10 +29,14 @@ jobs:
       - name: 构建 Release APK
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: 校验 APK
+      - name: 校验签名 APK
         run: |
-          ls -lh app/build/outputs/apk/release/
-          test -f app/build/outputs/apk/release/app-release-unsigned.apk && echo "APK_OK"
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "签名 APK 缺失"; exit 1; }
+          # 若仍是未签名包（文件名 app-release-unsigned.apk）说明签名未生效
+          test ! -f app/build/outputs/apk/release/app-release-unsigned.apk
+          ls -lh "$APK"
+          echo "SIGNED_APK_OK"
 
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4

@@ -13,11 +13,26 @@ android {
         versionName '1.0'
     }
 
+    // 正式签名：未签名 APK 在 Android 7.0+ 解析阶段会失败（packageInfo is null / 错误码 33）
+    signingConfigs {
+        release {
+            storeFile file('novelreader-release.jks')
+            storePassword System.getenv('KEYSTORE_PASSWORD') ?: 'novelreader2026'
+            keyAlias System.getenv('KEYSTORE_ALIAS') ?: 'novelreader'
+            keyPassword System.getenv('KEY_PASSWORD') ?: 'novelreader2026'
+            // V1/V2/V3 全开，兼容 Android 6.0 ~ 最新版（MIUI/HyperOS 需 V2+）
+            v1SigningEnabled true
+            v2SigningEnabled true
+            v3SigningEnabled true
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
         }
     }
 
