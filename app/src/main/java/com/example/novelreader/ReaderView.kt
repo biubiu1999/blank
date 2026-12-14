@@ -205,7 +205,7 @@ class ReaderView @JvmOverloads constructor(
 
     private fun recalcMaxScroll() {
         // 粗略估算滚动总高度：每页按可见高度换算
-        val visibleH = (height - paddingV * 2).coerceAtLeast(1)
+        val visibleH = (height - paddingV * 2).coerceAtLeast(1f)
         val pageCount = pages.size.coerceAtLeast(1)
         val total = visibleH * pageCount
         maxScrollY = (total - visibleH).coerceAtLeast(0f)
