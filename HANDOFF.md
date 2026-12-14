@@ -173,4 +173,19 @@ workflow 关键步骤：setup-java 17 → `gradle wrapper --gradle-version 8.7` 
 
 ---
 
+## 12. 2026-12-14 续接记录（本机 D:\novel-reader-native）
+
+| 项 | 内容 |
+|---|---|
+| 克隆位置 | `D:\novel-reader-native`（本机有缓存 token，push 正常） |
+| 修复的安装报错 | 小米/HyperOS 安装旧包报「解析软件包时出现问题 (33) / packageInfo is null」。根因：旧 CI 产出的是**未签名** `app-release-unsigned.apk`，Android 7.0+ 解析阶段拿不到 PackageInfo |
+| 修复方式 | `app/build.gradle` 加 `signingConfigs.release`（V1/V2/V3 全开，用 `enableV1Signing/enableV2Signing/enableV3Signing`），release 引用它；keystore 为仓库内 `app/novelreader-release.jks`（密码 `novelreader2026`） |
+| CI 改动 | workflow 校验步骤改为检查 `app-release.apk` 且确认无 unsigned 包；产物上传不变 |
+| 改名 | `app_name` 改为「空白」 |
+| 图标 | 极简深蓝灰圆角底 + 白色线框书页（呼应「空白」）：`mipmap-*` 全套 PNG + `mipmap-anydpi-v26` 自适应图标 + `drawable/ic_launcher_foreground.xml` |
+| 验证 | GitHub Actions run `49309016098` 成功，产物 `app-release.apk` 1.8MB；本地校验含 `APK Sig Block 42`（V2/V3）+ `META-INF/CERT.RSA`（V1），`resources.arsc` 仅含「空白」 |
+| 交付 APK | `D:\novel-reader-native\空白-v1.0.apk`（未纳入 git，忽略即可） |
+| 踩坑 | AGP 8.5 的 DSL 是 `enableV3Signing`，不是 `v3SigningEnabled`（写错会报 "Could not find method v3SigningEnabled()"） |
+| 本机构建 | 本机无 Android SDK/Gradle。炸弹人 app 能构建是靠 `%TEMP%\bm_android\sdk` 的便携工具链（已被清理）+ 纯 Java 无依赖；本项目 Kotlin+AndroidX 只能走云端 Actions |
+
 _文档随项目存放在源码根目录，接手客户端打开 `novel_reader_native/` 即可看到。_
