@@ -16,12 +16,12 @@
 |---|---|
 | 本地源码根目录 | `C:\Users\lijixin\WorkBuddy\2026-12-14-19-40-43\novel_reader_native\` |
 | 交付 APK | 同目录下 `novel-reader-native-v1.apk`（1,710,375 字节，未签名） |
-| 云端仓库 | `https://github.com/biubiu1999/novel-reader-native`（分支 `main`） |
+| 云端仓库 | `https://github.com/biubiu1999/blank`（2026-12-14 由 novel-reader-native 更名，分支 `main`） |
 | 云端构建 | 仓库 `.github/workflows/build-apk.yml`，push 即自动出包 |
 | Git 凭证 | 本机 `git credential` 已缓存该账号 token，推送无需手动输入 |
 | 当前 HEAD | `37bc722`（见下方提交历史） |
 
-**旧版（已废弃，勿用）**：`novel_reader/` 是 Flutter 版，APK 46MB、10MB 小说加载卡死，已被本原生版取代。保留仅为对照，**不要在它上面继续开发**。
+**旧版（已废弃，勿用）**：`novel_reader/` 是 Flutter 版，APK 46MB、10MB 小说加载卡死，已被本原生版取代，**不要在它上面继续开发**。云端旧仓库 `biubiu1999/novel-reader-apk`（Flutter 版，35KB）于 2026-12-14 申请删除；因本机 token 为 OAuth App 令牌（`gho_`），GitHub 禁止其删除仓库（返回 403 Must have admin rights），需用本人 PAT 或网页手动删除。
 
 ---
 
