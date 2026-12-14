@@ -1,0 +1,188 @@
+package com.example.novelreader
+
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.Executors
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var db: DbHelper
+    private lateinit var recycler: RecyclerView
+    private lateinit var emptyView: TextView
+    private lateinit var loading: ProgressBar
+    private val adapter = BookAdapter()
+    private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var books = listOf<Book>()
+
+    companion object {
+        private const val REQ_IMPORT = 1001
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        db = DbHelper(this)
+        recycler = findViewById(R.id.recycler)
+        emptyView = findViewById(R.id.emptyView)
+        loading = findViewById(R.id.progressBar)
+
+        recycler.layoutManager = LinearLayoutManager(this)
+        recycler.adapter = adapter
+        adapter.onClick = { book -> openReader(book) }
+        adapter.onLongClick = { book -> confirmDelete(book) }
+
+        findViewById<FloatingActionButton>(R.id.fabImport).setOnClickListener { pickFile() }
+        refreshBooks()
+    }
+
+    private fun refreshBooks() {
+        books = db.allBooks()
+        adapter.submit(books)
+        emptyView.visibility = if (books.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private fun pickFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+        }
+        startActivityForResult(intent, REQ_IMPORT)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_IMPORT || resultCode != RESULT_OK) return
+        val uri: Uri = data?.data ?: return
+        val displayName = getDisplayName(uri) ?: "未命名"
+        val name = displayName.substringBeforeLast('.', displayName)
+
+        loading.visibility = View.VISIBLE
+        executor.execute {
+            try {
+                // 流式复制到 App 私有目录，不把整本加载进内存
+                val booksDir = File(filesDir, "books").apply { mkdirs() }
+                val dest = File(booksDir, "${System.currentTimeMillis()}.txt")
+                copyStream(uri, dest)
+                mainHandler.post {
+                    loading.visibility = View.GONE
+                    db.insertBook(name, dest.absolutePath)
+                    refreshBooks()
+                    Toast.makeText(this, "已导入：$name", Toast.LENGTH_SHORT).show()
+                }
+            } catch (t: Throwable) {
+                mainHandler.post {
+                    loading.visibility = View.GONE
+                    Toast.makeText(this, "导入失败：${t.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    /** 从 URI 流式复制（后台线程），全程不阻塞主线程 */
+    private fun copyStream(uri: Uri, dest: File) {
+        contentResolver.openInputStream(uri).use { input ->
+            FileOutputStream(dest).use { output ->
+                requireNotNull(input) { "无法读取该文件" }
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    output.write(buf, 0, n)
+                }
+                output.flush()
+            }
+        }
+    }
+
+    private fun getDisplayName(uri: Uri): String? {
+        val cursor = contentResolver.query(uri, null, null, null, null)
+        cursor?.use {
+            val idx = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && it.moveToFirst()) return it.getString(idx)
+        }
+        return uri.lastPathSegment
+    }
+
+    private fun confirmDelete(book: Book) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.delete))
+            .setMessage(getString(R.string.delete_confirm))
+            .setNegativeButton(getString(R.string.cancel), null)
+            .setPositiveButton(getString(R.string.delete)) { _, _ ->
+                db.deleteBook(book.id)
+                File(book.path).delete()
+                refreshBooks()
+            }
+            .show()
+    }
+
+    private fun openReader(book: Book) {
+        val intent = Intent(this, ReaderActivity::class.java).apply {
+            putExtra("book_id", book.id)
+            putExtra("book_name", book.name)
+            putExtra("book_path", book.path)
+            putExtra("last_pos", book.lastPos)
+        }
+        startActivity(intent)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        executor.shutdownNow()
+    }
+}
+
+class BookAdapter : RecyclerView.Adapter<BookAdapter.VH>() {
+    private var items = listOf<Book>()
+    var onClick: ((Book) -> Unit)? = null
+    var onLongClick: ((Book) -> Unit)? = null
+
+    fun submit(list: List<Book>) {
+        items = list
+        notifyDataSetChanged()
+    }
+
+    class VH(view: View) : RecyclerView.ViewHolder(view) {
+        val name: TextView = view.findViewById(R.id.bookName)
+        val path: TextView = view.findViewById(R.id.bookPath)
+        val bar: ProgressBar = view.findViewById(R.id.progressBar)
+        val pct: TextView = view.findViewById(R.id.progressText)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val v = LayoutInflater.from(parent.context).inflate(R.layout.item_book, parent, false)
+        return VH(v)
+    }
+
+    override fun onBindViewHolder(holder: VH, position: Int) {
+        val b = items[position]
+        holder.name.text = b.name
+        holder.path.text = "TXT · ${(b.progress * 100).toInt()}%"
+        val p = (b.progress * 100).toInt()
+        holder.bar.progress = p
+        holder.pct.text = "$p%"
+        holder.itemView.setOnClickListener { onClick?.invoke(b) }
+        holder.itemView.setOnLongClickListener {
+            onLongClick?.invoke(b)
+            true
+        }
+    }
+
+    override fun getItemCount(): Int = items.size
+}

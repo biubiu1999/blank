@@ -1,0 +1,42 @@
+# 原生 Android APK 云端构建：无需 Flutter/Dart 引擎，产物约 3~5MB
+name: Build Native APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 生成 Gradle Wrapper
+        # runner 自带 gradle，用它生成 wrapper，避免提交二进制 jar
+        run: gradle wrapper --gradle-version 8.7 --distribution-type bin
+
+      - name: 赋予执行权限
+        run: chmod +x gradlew
+
+      - name: 构建 Release APK
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: 校验 APK
+        run: |
+          ls -lh app/build/outputs/apk/release/
+          test -f app/build/outputs/apk/release/app-release-unsigned.apk && echo "APK_OK"
+
+      - name: 上传 APK 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: novel-reader-native-apk
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 30

@@ -1,0 +1,15 @@
+// 顶层构建脚本：仅声明插件版本，不应用
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.5.2'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

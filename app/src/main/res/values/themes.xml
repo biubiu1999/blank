@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 书架页：Material 3 亮色主题 -->
+    <style name="Theme.NovelReader" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="android:statusBarColor">@color/primary_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- 阅读器页：全屏沉浸，状态栏跟随背景色 -->
+    <style name="Theme.NovelReader.Reader" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="android:statusBarColor">@color/book_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

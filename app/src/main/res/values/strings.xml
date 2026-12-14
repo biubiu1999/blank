@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">小说阅读</string>
+    <string name="my_shelf">我的书架</string>
+    <string name="import_book">导入 TXT</string>
+    <string name="continue_read">继续阅读</string>
+    <string name="no_books">书架空空的，点右上角导入一本 TXT 吧</string>
+    <string name="delete">删除</string>
+    <string name="delete_confirm">确定删除这本书吗？</string>
+    <string name="cancel">取消</string>
+    <string name="catalog">目录</string>
+    <string name="bookmark">书签</string>
+    <string name="night_mode">夜间</string>
+    <string name="auto_read">自动</string>
+    <string name="settings">设置</string>
+    <string name="font_size">字号</string>
+    <string name="line_spacing">行距</string>
+    <string name="bg_color">背景</string>
+    <string name="page_mode">翻页方式</string>
+    <string name="auto_page">自动翻页</string>
+    <string name="auto_scroll">自动滚动</string>
+    <string name="start">开始</string>
+    <string name="pause">暂停</string>
+    <string name="loading">正在加载…</string>
+</resources>
