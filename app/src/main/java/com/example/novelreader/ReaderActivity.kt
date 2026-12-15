@@ -72,6 +72,7 @@ class ReaderActivity : AppCompatActivity() {
         lastPos = intent.getIntExtra("last_pos", 0)
 
         db = DbHelper(this)
+        BookCache.init(cacheDir)
         settings = Settings(this)
         loader = TxtLoader()
 
