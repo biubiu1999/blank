@@ -36,12 +36,16 @@ class ReaderView @JvmOverloads constructor(
 
     // 绘制
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT }
-    private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textSize = 12f
-        textAlign = Paint.Align.RIGHT
-    }
     private val paddingH = 48f
     private val paddingV = 40f
+
+    /** 底部让出的像素高度（常驻状态栏），分页预算与绘制都避开 */
+    var bottomInset = 0f
+        set(value) {
+            field = value
+            recalcMaxScroll()
+            invalidate()
+        }
 
     // 翻页动画
     private var slideOffset = 0f // 0..1 当前页向左滑出比例
@@ -212,8 +216,8 @@ class ReaderView @JvmOverloads constructor(
     }
 
     private fun recalcMaxScroll() {
-        // 粗略估算滚动总高度：每页按可见高度换算
-        val visibleH = (height - paddingV * 2).coerceAtLeast(1f)
+        // 粗略估算滚动总高度：每页按可见高度换算（避开底部状态栏）
+        val visibleH = (height - paddingV * 2 - bottomInset).coerceAtLeast(1f)
         val pageCount = pages.size.coerceAtLeast(1)
         val total = visibleH * pageCount
         maxScrollY = (total - visibleH).coerceAtLeast(0f)
@@ -244,7 +248,6 @@ class ReaderView @JvmOverloads constructor(
         val page = pages.getOrNull(currentIndex) ?: return
         if (!animating) {
             drawPageText(canvas, page)
-            drawPageIndicator(canvas)
             return
         }
 
@@ -270,7 +273,6 @@ class ReaderView @JvmOverloads constructor(
             drawPageText(canvas, page)
             canvas.restore()
         }
-        drawPageIndicator(canvas)
 
         slideOffset += 0.06f
         if (slideOffset >= 1f) {
@@ -282,18 +284,11 @@ class ReaderView @JvmOverloads constructor(
         postInvalidateOnAnimation()
     }
 
-    /** 页码角标：跟随文字色（夜间自动变浅） */
-    private fun drawPageIndicator(canvas: Canvas) {
-        val indicator = "${currentIndex + 1}/${pages.size}"
-        pagePaint.color = (textColor and 0x00FFFFFF) or (0x66 shl 24)
-        canvas.drawText(indicator, width - paddingH, height - 16f, pagePaint)
-    }
-
     /** 绘制一页文字：按行拆分（考虑中文宽度），逐行画 */
     private fun drawPageText(canvas: Canvas, page: String) {
         val lineH = fontSize * lineHeight
         val availW = width - paddingH * 2
-        val maxLines = ((height - paddingV * 2) / lineH).toInt().coerceAtLeast(1)
+        val maxLines = ((height - paddingV * 2 - bottomInset) / lineH).toInt().coerceAtLeast(1)
         var y = paddingV + fontSize
 
         var lineBuf = StringBuilder()
@@ -331,7 +326,7 @@ class ReaderView @JvmOverloads constructor(
         val lineH = fontSize * lineHeight
         val availW = width - paddingH * 2
         val startLine = (scrollY / lineH).toInt().coerceAtLeast(0)
-        val visibleLines = ((height - paddingV * 2) / lineH).toInt() + 2
+        val visibleLines = (((height - paddingV * 2 - bottomInset) / lineH).toInt()) + 2
 
         // 生成可见区间的行（跨页连续）
         var lineIndex = 0

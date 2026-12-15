@@ -1,12 +1,19 @@
 package com.example.novelreader
 
+import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.example.novelreader.Settings.Companion.THEMES
 
 class ReaderActivity : AppCompatActivity() {
@@ -23,6 +30,21 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var pageIndicator: TextView
     private lateinit var autoStatus: TextView
     private lateinit var barActions: List<TextView>
+
+    // 底部状态栏（常驻）
+    private lateinit var statusChapter: TextView
+    private lateinit var statusPage: TextView
+    private lateinit var statusProgress: ProgressBar
+
+    // 左侧抽屉（目录 / 书签）
+    private lateinit var drawerLayout: DrawerLayout
+    private lateinit var drawerPane: View
+    private lateinit var drawerList: RecyclerView
+    private lateinit var tabCatalog: TextView
+    private lateinit var tabBookmark: TextView
+    private lateinit var drawerAdapter: DrawerAdapter
+    private var drawerTab = 0 // 0 目录 1 书签
+    private var currentTheme: Settings.Theme = THEMES[0]
 
     private var bookId = 0L
     private var bookName = ""
@@ -67,6 +89,14 @@ class ReaderActivity : AppCompatActivity() {
         titleText = findViewById(R.id.titleText)
         pageIndicator = findViewById(R.id.pageIndicator)
         autoStatus = findViewById(R.id.autoStatus)
+        drawerLayout = findViewById(R.id.drawerLayout)
+        drawerPane = findViewById(R.id.drawerPane)
+        drawerList = findViewById(R.id.drawerList)
+        statusChapter = findViewById(R.id.statusChapter)
+        statusPage = findViewById(R.id.statusPage)
+        statusProgress = findViewById(R.id.statusProgress)
+        tabCatalog = findViewById(R.id.tabCatalog)
+        tabBookmark = findViewById(R.id.tabBookmark)
         titleText.text = bookName
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
@@ -77,15 +107,39 @@ class ReaderActivity : AppCompatActivity() {
             findViewById(R.id.btnAuto),
             findViewById(R.id.btnSettings),
         )
-        barActions[0].setOnClickListener { openCatalog() }
+        barActions[0].setOnClickListener { openCatalogDrawer() }
         barActions[1].setOnClickListener { addBookmark() }
         barActions[2].setOnClickListener { toggleNight() }
         barActions[3].setOnClickListener { openAutoSheet() }
         barActions[4].setOnClickListener { openSettingsSheet() }
+        tabCatalog.setOnClickListener { switchDrawerTab(0) }
+        tabBookmark.setOnClickListener { switchDrawerTab(1) }
         findViewById<TextView>(R.id.btnStopAuto).setOnClickListener { stopAuto() }
     }
 
     private fun setupReader() {
+        // 底部状态栏占 30dp，分页预算与绘制避开
+        readerView.bottomInset = resources.displayMetrics.density * 30f
+
+        // 抽屉列表
+        drawerList.layoutManager = LinearLayoutManager(this)
+        drawerAdapter = DrawerAdapter(
+            0, emptyList(), emptyList(), currentTheme, 0, 1,
+            onClick = { idx ->
+                if (drawerTab == 0) jumpToChapter(idx) else jumpToBookmark(idx)
+                drawerLayout.closeDrawer(GravityCompat.START)
+            },
+            onLongClick = { idx ->
+                val bm = db.bookmarks(bookId).getOrNull(idx)
+                if (bm != null) {
+                    db.deleteBookmark(bm.id)
+                    Toast.makeText(this, "已删除书签", Toast.LENGTH_SHORT).show()
+                    refreshDrawer()
+                }
+            },
+        )
+        drawerList.adapter = drawerAdapter
+
         applyStyle()
         readerView.onPageChanged = { updateIndicator() }
         readerView.onTapCenter = { toggleMenu() }
@@ -102,6 +156,7 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun applyStyle() {
         val theme = resolveTheme()
+        currentTheme = theme
         readerView.setStyle(
             theme.bg, theme.text,
             settings.fontSize, settings.lineHeight, settings.pageMode,
@@ -113,6 +168,22 @@ class ReaderActivity : AppCompatActivity() {
         titleText.setTextColor(barText)
         pageIndicator.setTextColor(barText)
         barActions.forEach { it.setTextColor(barText) }
+
+        // 状态栏：背景同主题，文字淡化，进度条随主题
+        val faded = (0x99 shl 24) or (theme.text and 0x00FFFFFF)
+        findViewById<View>(R.id.statusBar).setBackgroundColor(theme.bg)
+        statusChapter.setTextColor(faded)
+        statusPage.setTextColor(faded)
+        statusProgress.progressTintList = ColorStateList.valueOf(theme.text)
+        statusProgress.progressBackgroundTintList =
+            ColorStateList.valueOf((0x22 shl 24) or (theme.text and 0x00FFFFFF))
+
+        // 抽屉与底部导航栏沉浸
+        drawerPane.setBackgroundColor(theme.bg)
+        window.navigationBarColor = theme.bg
+        syncTabs()
+        refreshDrawer()
+
         // 夜间按钮文字随状态切换
         val isNight = settings.bgColor == 0xFF1C1C1E.toInt()
         findViewById<TextView>(R.id.btnNight).text = if (isNight) "日间模式" else "夜间模式"
@@ -131,7 +202,7 @@ class ReaderActivity : AppCompatActivity() {
         loadingView.visibility = View.VISIBLE
         readerView.post {
             val availW = readerView.width - 96f
-            val availH = readerView.height - 80f
+            val availH = readerView.height - 80f - readerView.bottomInset
             val charsPerLine = (availW / settings.fontSize).toInt().coerceIn(8, 60)
             val linesPerPage = (availH / (settings.fontSize * settings.lineHeight)).toInt().coerceIn(5, 80)
             loader.load(bookPath, charsPerLine, linesPerPage,
@@ -162,7 +233,7 @@ class ReaderActivity : AppCompatActivity() {
     /** 改字号/行距后，用已读入的文本后台重排版，不重读文件 */
     private fun repaginate() {
         val availW = readerView.width - 96f
-        val availH = readerView.height - 80f
+        val availH = readerView.height - 80f - readerView.bottomInset
         val charsPerLine = (availW / settings.fontSize).toInt().coerceIn(8, 60)
         val linesPerPage = (availH / (settings.fontSize * settings.lineHeight)).toInt().coerceIn(5, 80)
         val oldPos = readerView.currentPosition()
@@ -182,6 +253,18 @@ class ReaderActivity : AppCompatActivity() {
         val cur = readerView.getCurrentIndex() + 1
         val total = maxOf(1, readerView.getPageCount())
         pageIndicator.text = "$cur/$total"
+        // 底部状态栏：章节名 + 百分比 + 页码 + 进度条
+        if (fullText.isEmpty()) {
+            statusPage.text = ""
+            statusChapter.text = ""
+            statusProgress.progress = 0
+            return
+        }
+        val pos = readerView.currentPosition()
+        val pct = (pos.toFloat() / fullText.length).coerceIn(0f, 1f)
+        statusPage.text = "%.1f%%  %d/%d".format(pct * 100, cur, total)
+        statusProgress.progress = (pct * 1000).toInt()
+        statusChapter.text = chapters.lastOrNull { it.start <= pos }?.title ?: ""
     }
 
     private fun toggleMenu() {
@@ -212,19 +295,63 @@ class ReaderActivity : AppCompatActivity() {
         Toast.makeText(this, "已添加书签：$title", Toast.LENGTH_SHORT).show()
     }
 
-    private fun openCatalog() {
-        CatalogSheet.show(this, chapters) { idx ->
-            // 按字符位置跳到章节
-            val target = chapters[idx].start
-            val pg = readerView.getStarts()
-            var page = 0
-            for (i in pg.indices) {
-                if (pg[i] <= target) page = i else break
-            }
-            readerView.setCurrentIndex(page)
-            saveProgress()
-            updateIndicator()
+    /** 打开左侧抽屉（默认目录 tab） */
+    private fun openCatalogDrawer() {
+        drawerTab = 0
+        syncTabs()
+        refreshDrawer()
+        drawerLayout.openDrawer(GravityCompat.START)
+    }
+
+    private fun switchDrawerTab(tab: Int) {
+        drawerTab = tab
+        syncTabs()
+        refreshDrawer()
+    }
+
+    private fun syncTabs() {
+        val t = currentTheme.text
+        val faded = (0x99 shl 24) or (t and 0x00FFFFFF)
+        tabCatalog.setTextColor(if (drawerTab == 0) t else faded)
+        tabBookmark.setTextColor(if (drawerTab == 1) t else faded)
+        tabCatalog.setTypeface(null, if (drawerTab == 0) Typeface.BOLD else Typeface.NORMAL)
+        tabBookmark.setTypeface(null, if (drawerTab == 1) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    /** 按当前 tab 刷新抽屉列表；目录模式定位并高亮当前章节 */
+    private fun refreshDrawer() {
+        val pos = readerView.currentPosition()
+        val curCh = chapters.indexOfLast { it.start <= pos }.coerceAtLeast(0)
+        drawerAdapter.update(drawerTab, chapters, db.bookmarks(bookId), currentTheme, curCh, fullText.length)
+        if (drawerTab == 0) {
+            (drawerList.layoutManager as? LinearLayoutManager)
+                ?.scrollToPositionWithOffset(curCh, 240)
         }
+    }
+
+    private fun jumpToChapter(idx: Int) {
+        if (idx !in chapters.indices) return
+        val target = chapters[idx].start
+        val pg = readerView.getStarts()
+        var page = 0
+        for (i in pg.indices) {
+            if (pg[i] <= target) page = i else break
+        }
+        readerView.setCurrentIndex(page)
+        saveProgress()
+        updateIndicator()
+    }
+
+    private fun jumpToBookmark(idx: Int) {
+        val bm = db.bookmarks(bookId).getOrNull(idx) ?: return
+        val pg = readerView.getStarts()
+        var page = 0
+        for (i in pg.indices) {
+            if (pg[i] <= bm.pos) page = i else break
+        }
+        readerView.setCurrentIndex(page)
+        saveProgress()
+        updateIndicator()
     }
 
     private fun openSettingsSheet() {
@@ -260,6 +387,7 @@ class ReaderActivity : AppCompatActivity() {
                         stopAuto()
                     } else {
                         saveProgress()
+                        updateIndicator() // 滚动模式页面不翻，进度也实时刷新
                         handler.postDelayed(this, 16)
                     }
                 }

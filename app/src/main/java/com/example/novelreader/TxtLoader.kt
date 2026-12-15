@@ -151,6 +151,7 @@ class TxtLoader {
                 "|番外[^\\n]{0,30}" +
                 "|尾声[^\\n]{0,30}" +
                 "|终章[^\\n]{0,30}" +
+                "|Chapter[ \\t][0-9]{1,4}[^\\n]{0,30}" +
                 ")\\s*$"
         )
         val list = ArrayList<Chapter>()
