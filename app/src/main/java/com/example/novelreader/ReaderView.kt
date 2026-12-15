@@ -69,6 +69,7 @@ class ReaderView @JvmOverloads constructor(
     var onTapEdge: ((Int) -> Unit)? = null // 0上一页 1下一页
     var onAutoReachedEnd: (() -> Unit)? = null
     var onScrollProgress: (() -> Unit)? = null // 滚动位置变化（手动拖动/惯性/自动滚动），驱动状态栏刷新
+    var onDragEnd: (() -> Unit)? = null        // 手指抬起（滚动模式拖动结束），用于落盘进度
 
     private val gesture = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean = true
@@ -155,6 +156,7 @@ class ReaderView @JvmOverloads constructor(
     fun getStarts(): List<Int> = starts
 
     fun setStyle(bg: Int, text: Int, size: Float, line: Float, mode: Int) {
+        val oldMode = pageMode
         bgColor = bg
         textColor = text
         fontSizePx = size * resources.displayMetrics.density
@@ -164,7 +166,27 @@ class ReaderView @JvmOverloads constructor(
         textPaint.textSize = fontSizePx
         setBackgroundColor(bg)
         recalcMaxScroll()
+        if (mode != oldMode) syncPositionAcrossModes(oldMode)
         invalidate()
+    }
+
+    /**
+     * 模式切换时的位置同步（滚动模式用 scrollY，翻页模式用页码，两者必须换算，
+     * 否则从滚动/自动滚动切回翻页后，内部页码停留在旧位置，翻页会"跳回"且进度不动）
+     */
+    private fun syncPositionAcrossModes(oldMode: Int) {
+        if (oldMode == 3 && pageMode != 3) {
+            // 滚动 → 翻页：按滚动比例换算页码
+            if (pages.isNotEmpty() && maxScrollY > 0) {
+                val ratio = (scrollY / maxScrollY).coerceIn(0f, 1f)
+                currentIndex = (ratio * (pages.size - 1)).toInt().coerceIn(0, pages.size - 1)
+                onPageChanged?.invoke(currentIndex)
+            }
+        } else if (oldMode != 3 && pageMode == 3) {
+            // 翻页 → 滚动：按当前页字符位置换算滚动坐标
+            val pos = if (currentIndex < starts.size) starts[currentIndex] else 0
+            scrollToChar(pos)
+        }
     }
 
     /** 滚动模式的预断行数据（由 TxtLoader 后台构建） */
@@ -293,7 +315,13 @@ class ReaderView @JvmOverloads constructor(
         recalcMaxScroll()
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean = gesture.onTouchEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        // 滚动模式拖动结束（抬手）：通知外部落盘进度（惯性由 computeScroll 继续）
+        if (event.actionMasked == MotionEvent.ACTION_UP && pageMode == 3) {
+            onDragEnd?.invoke()
+        }
+        return gesture.onTouchEvent(event)
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)

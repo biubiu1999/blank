@@ -145,6 +145,7 @@ class ReaderActivity : AppCompatActivity() {
         applyStyle()
         readerView.onPageChanged = { updateIndicator() }
         readerView.onScrollProgress = { updateIndicator() } // 手动拖动/惯性/自动滚动统一驱动状态栏
+        readerView.onDragEnd = { saveProgress() }           // 滚动拖动松手即落盘，防杀进程丢进度
         readerView.onTapCenter = { toggleMenu() }
         readerView.onTapEdge = { dir ->
             if (autoRunning) {
@@ -192,6 +193,8 @@ class ReaderActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.btnNight).text = if (isNight) "日间模式" else "夜间模式"
         // 夜间主题下沉状态栏颜色
         window.statusBarColor = theme.bg
+        // 模式切换时 ReaderView 内部已换算位置，这里同步落盘（fullText 未加载时 saveProgress 会自行早退）
+        saveProgress()
     }
 
     /** 找到与当前设置最接近的主题（自定义色以夜间开关判定） */

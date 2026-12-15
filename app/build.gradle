@@ -9,8 +9,8 @@ android {
         applicationId 'com.example.novelreader'
         minSdk 23
         targetSdk 35
-        versionCode 9
-        versionName '1.8'
+        versionCode 10
+        versionName '1.9'
     }
 
     // 正式签名：未签名 APK 在 Android 7.0+ 解析阶段会失败（packageInfo is null / 错误码 33）
