@@ -112,6 +112,21 @@ object SettingsSheet {
                 onAutoOpen()
             }
         }
+        // 版本号：运行时从包信息读取，与 build.gradle 的 versionName 自动同步
+        val verText = try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "未知"
+        } catch (_: Exception) {
+            "未知"
+        }
+        val verView = TextView(ctx).apply {
+            text = "版本 $verText"
+            textSize = 11f
+            gravity = Gravity.CENTER
+            subViews.add(this)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(14f) }
+        }
 
         // 2) 刷新函数（引用以上全部已声明控件）
         fun styleChip(tv: TextView, selected: Boolean) {
@@ -220,6 +235,7 @@ object SettingsSheet {
         panel.addView(spacer(8f))
         panel.addView(chipsRow)
         panel.addView(outlineBtn)
+        panel.addView(verView)
 
         sheet.apply {
             setContentView(panel)

@@ -127,7 +127,7 @@ git add -A && git commit -m "你的改动"
 git push origin main
 ```
 
-然后打开 `https://github.com/biubiu1999/blank/actions`，等绿色对勾 → 进本次运行 → 底部 Artifacts 下载 `blank-apk`，解压得 `blank.apk`（**已签名，可直接安装**）。
+然后打开 `https://github.com/biubiu1999/blank/actions`，等绿色对勾 → 进本次运行 → 底部 Artifacts 下载 `blank-v<版本>-apk`，解压得 `blank-v<版本>.apk`（**已签名，可直接安装**）。版本号在 `app/build.gradle` 的 `versionName` 定义，APK 文件名、artifact 名、App 内设置面板底部显示的版本三处自动同步；每次功能迭代 versionCode+1、versionName 升一级。
 
 workflow 关键步骤：setup-java 17 → `gradle wrapper --gradle-version 8.7` → `./gradlew assembleRelease`。构建约 2 分钟，产物约 1.1MB 压缩 / 1.8MB 解压。校验步骤会确认产出 `app-release.apk` 且不存在未签名包。
 

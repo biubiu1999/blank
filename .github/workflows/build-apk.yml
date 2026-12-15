@@ -38,12 +38,17 @@ jobs:
           ls -lh "$APK"
           echo "SIGNED_APK_OK"
 
-      - name: 重命名为 blank.apk
-        run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/blank.apk
+      - name: 重命名为带版本号的 blank-vX.Y.apk
+        run: |
+          VER=$(grep -oE "versionName '[^']+'" app/build.gradle | sed "s/versionName '\([^']*\)'/\1/")
+          echo "版本号: $VER"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          cp app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/blank-v${VER}.apk"
+          ls -lh app/build/outputs/apk/release/
 
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4
         with:
-          name: blank-apk
-          path: app/build/outputs/apk/release/blank.apk
+          name: blank-v${{ env.VER }}-apk
+          path: app/build/outputs/apk/release/blank-v*.apk
           retention-days: 30
