@@ -61,6 +61,7 @@ class ReaderActivity : AppCompatActivity() {
     private var autoRunning = false
     private var autoScrollMode = false
     private var pageModeBeforeAuto = 0
+    private var autoTick = 0 // 自动滚动落盘降频计数
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -204,8 +205,8 @@ class ReaderActivity : AppCompatActivity() {
         readerView.post {
             val dens = resources.displayMetrics.density
             val fontSizePx = settings.fontSize * dens
-            val availW = readerView.width - 96f * dens
-            val availH = readerView.height - 80f * dens - readerView.bottomInset
+            val availW = readerView.width - readerView.contentHPadding() * 2
+            val availH = readerView.height - readerView.contentVPadding() * 2 - readerView.bottomInset
             val charsPerLine = (availW / fontSizePx).toInt().coerceIn(8, 60)
             val linesPerPage = (availH / (fontSizePx * settings.lineHeight)).toInt().coerceIn(5, 80)
             loader.load(bookPath, charsPerLine, linesPerPage, availW, fontSizePx,
@@ -238,8 +239,8 @@ class ReaderActivity : AppCompatActivity() {
     private fun repaginate() {
         val dens = resources.displayMetrics.density
         val fontSizePx = settings.fontSize * dens
-        val availW = readerView.width - 96f * dens
-        val availH = readerView.height - 80f * dens - readerView.bottomInset
+        val availW = readerView.width - readerView.contentHPadding() * 2
+        val availH = readerView.height - readerView.contentVPadding() * 2 - readerView.bottomInset
         val charsPerLine = (availW / fontSizePx).toInt().coerceIn(8, 60)
         val linesPerPage = (availH / (fontSizePx * settings.lineHeight)).toInt().coerceIn(5, 80)
         val oldPos = readerView.currentPosition()
@@ -393,8 +394,10 @@ class ReaderActivity : AppCompatActivity() {
                     if (reachedEnd) {
                         stopAuto()
                     } else {
-                        saveProgress()
-                        updateIndicator() // 滚动模式页面不翻，进度也实时刷新
+                        autoTick++
+                        // 进度 UI 每帧刷新；SQLite 落盘降到 ~0.5s 一次（每帧写库会造成掉帧跳变）
+                        if (autoTick % 30 == 0) saveProgress()
+                        updateIndicator()
                         handler.postDelayed(this, 16)
                     }
                 }

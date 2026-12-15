@@ -2,14 +2,13 @@ package com.example.novelreader
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
+import android.widget.OverScroller
 import kotlin.math.abs
 
 /**
@@ -40,8 +39,11 @@ class ReaderView @JvmOverloads constructor(
     // 绘制
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT }
     private val density = resources.displayMetrics.density
-    private val paddingH = 48f * density
+    private val paddingH = 30f * density // 左右各 10dp，紧凑排版
     private val paddingV = 40f * density
+
+    /** 惯性滚动器：fling 松手后自然减速，替代旧的"整段位移突跳" */
+    private val scroller = OverScroller(context)
 
     /** 底部让出的像素高度（常驻状态栏），分页预算与绘制都避开 */
     var bottomInset = 0f
@@ -91,9 +93,16 @@ class ReaderView @JvmOverloads constructor(
             val dx = e2.x - e1.x
             val dy = e2.y - e1.y
             if (pageMode == 3) {
-                // 滚动模式：上下滑动滚动
+                // 滚动模式：惯性滑行（自然衰减，不跳变）
                 if (abs(dy) > 40) {
-                    smoothScroll(-dy * 1.5f)
+                    scroller.forceFinished(true)
+                    scroller.fling(
+                        0, scrollY.toInt(),
+                        0, (-velocityY * 0.8f).toInt(),
+                        0, 0,
+                        0, maxScrollY.toInt(),
+                    )
+                    postInvalidateOnAnimation()
                     return true
                 }
             } else {
@@ -110,6 +119,7 @@ class ReaderView @JvmOverloads constructor(
             distanceX: Float, distanceY: Float,
         ): Boolean {
             if (pageMode == 3) {
+                scroller.forceFinished(true) // 手指拖动期间终止惯性
                 scrollY = (scrollY + distanceY).coerceIn(0f, maxScrollY)
                 invalidate()
                 return true
@@ -117,6 +127,15 @@ class ReaderView @JvmOverloads constructor(
             return false
         }
     })
+
+    /** OverScroller 惯性滚动的标准驱动：每帧推进 scrollY */
+    override fun computeScroll() {
+        if (scroller.computeScrollOffset()) {
+            scrollY = scroller.currY.toFloat().coerceIn(0f, maxScrollY)
+            invalidate()
+            postInvalidateOnAnimation()
+        }
+    }
 
     fun setContent(paginated: Paginated, totalLength: Int) {
         this.pages = paginated.pages
@@ -207,9 +226,10 @@ class ReaderView @JvmOverloads constructor(
         }
     }
 
-    /** 自动滚动一步；返回是否已到底 */
+    /** 自动滚动一步；返回是否已到底（同时终止惯性滑行避免打架） */
     fun autoScrollStep(px: Float): Boolean {
         if (pageMode != 3) return true
+        scroller.forceFinished(true)
         val next = scrollY + px
         if (next >= maxScrollY) {
             scrollY = maxScrollY
@@ -221,10 +241,11 @@ class ReaderView @JvmOverloads constructor(
         return false
     }
 
-    private fun smoothScroll(delta: Float) {
-        scrollY = (scrollY + delta).coerceIn(0f, maxScrollY)
-        invalidate()
-    }
+    /** 内容区左右内边距（供分页预算与绘制保持一致） */
+    fun contentHPadding(): Float = paddingH
+
+    /** 内容区上下内边距 */
+    fun contentVPadding(): Float = paddingV
 
     private fun recalcMaxScroll() {
         val visibleH = (height - paddingV * 2 - bottomInset).coerceAtLeast(1f)
