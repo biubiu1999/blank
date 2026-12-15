@@ -28,6 +28,7 @@ class ReaderView @JvmOverloads constructor(
 
     // 滚动模式预断行（后台构建一次，反复绘制）
     private var lines: List<String> = emptyList()
+    private var lineStarts: List<Int> = emptyList() // 每行起始字符偏移，供跳转换算
 
     // 样式（字号统一转成像素，避免高密度屏字体过小）
     private var bgColor = 0xFFF7F4EC.toInt()
@@ -164,9 +165,23 @@ class ReaderView @JvmOverloads constructor(
     }
 
     /** 滚动模式的预断行数据（由 TxtLoader 后台构建） */
-    fun setLines(l: List<String>) {
+    fun setLines(l: List<String>, starts: List<Int>) {
         lines = l
+        lineStarts = starts
         recalcMaxScroll()
+        invalidate()
+    }
+
+    fun isScrollMode(): Boolean = pageMode == 3
+
+    /** 滚动模式：按字符位置滚动到目标行（目录/书签跳转、续读定位） */
+    fun scrollToChar(pos: Int) {
+        if (lines.isEmpty() || lineStarts.isEmpty()) return
+        var k = lineStarts.indexOfLast { it <= pos }
+        if (k < 0) k = 0
+        val lineH = fontSizePx * lineHeight
+        scroller.forceFinished(true)
+        scrollY = (k * lineH).coerceIn(0f, maxScrollY)
         invalidate()
     }
 
@@ -177,7 +192,13 @@ class ReaderView @JvmOverloads constructor(
         invalidate()
     }
 
-    fun getCurrentIndex(): Int = currentIndex
+    fun getCurrentIndex(): Int =
+        if (pageMode == 3 && pages.isNotEmpty() && maxScrollY > 0) {
+            // 滚动模式：按滚动比例折算近似页码（仅用于页码显示）
+            ((scrollY / maxScrollY) * (pages.size - 1)).toInt().coerceIn(0, pages.size - 1)
+        } else {
+            currentIndex
+        }
 
     /** 当前阅读位置（字符偏移） */
     fun currentPosition(): Int {

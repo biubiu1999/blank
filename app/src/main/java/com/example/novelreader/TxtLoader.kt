@@ -60,8 +60,8 @@ class TxtLoader {
                 }
 
                 val paginated = paginate(entry.text, charsPerLine, linesPerPage)
-                val lines = buildLines(entry.text, availW, fontSizePx)
-                val result = Result(entry.text, entry.chapters, paginated, lines)
+                val (lines, lineStarts) = buildLines(entry.text, availW, fontSizePx)
+                val result = Result(entry.text, entry.chapters, paginated, lines, lineStarts)
                 mainHandler.post { onDone(result) }
             } catch (t: Throwable) {
                 mainHandler.post { onError(t) }
@@ -76,42 +76,59 @@ class TxtLoader {
         linesPerPage: Int,
         availW: Float,
         fontSizePx: Float,
-        onDone: (Paginated, List<String>) -> Unit,
+        onDone: (Paginated, List<String>, List<Int>) -> Unit,
     ) {
         executor.execute {
             val result = paginate(text, charsPerLine, linesPerPage)
-            val lines = buildLines(text, availW, fontSizePx)
-            mainHandler.post { onDone(result, lines) }
+            val (lines, lineStarts) = buildLines(text, availW, fontSizePx)
+            mainHandler.post { onDone(result, lines, lineStarts) }
         }
     }
 
     /**
      * 滚动模式预断行：按字符宽预算把全文切成行数组。
      * 中文/全角算 1 个字宽，ASCII 算 0.55；一次 O(n) 构建，绘制端按行窗口取用。
+     * 同时记录每行的起始字符偏移 lineStarts，供"按字符位置跳转"换算滚动坐标。
      */
-    private fun buildLines(text: String, availW: Float, fontSizePx: Float): List<String> {
-        val out = ArrayList<String>(text.length / 28 + 16)
+    private fun buildLines(text: String, availW: Float, fontSizePx: Float): Pair<List<String>, List<Int>> {
+        val lines = ArrayList<String>(text.length / 28 + 16)
+        val starts = ArrayList<Int>(text.length / 28 + 16)
         val buf = StringBuilder(64)
         var w = 0f
-        for (ch in text) {
+        var lineStart = 0
+        var i = 0
+        while (i < text.length) {
+            val ch = text[i]
             if (ch == '\n') {
-                out.add(buf.toString())
+                lines.add(buf.toString())
+                starts.add(lineStart)
                 buf.setLength(0)
                 w = 0f
+                lineStart = i + 1
+                i++
                 continue
             }
             val cw = if (ch.code < 128) fontSizePx * 0.55f else fontSizePx
             if (w + cw > availW && buf.isNotEmpty()) {
-                out.add(buf.toString())
+                lines.add(buf.toString())
+                starts.add(lineStart)
                 buf.setLength(0)
                 w = 0f
+                lineStart = i
             }
             buf.append(ch)
             w += cw
+            i++
         }
-        if (buf.isNotEmpty()) out.add(buf.toString())
-        if (out.isEmpty()) out.add("")
-        return out
+        if (buf.isNotEmpty()) {
+            lines.add(buf.toString())
+            starts.add(lineStart)
+        }
+        if (lines.isEmpty()) {
+            lines.add("")
+            starts.add(0)
+        }
+        return Pair(lines, starts)
     }
 
     /**
@@ -223,5 +240,6 @@ class TxtLoader {
         val chapters: List<Chapter>,
         val paginated: Paginated,
         val lines: List<String>,
+        val lineStarts: List<Int>,
     )
 }

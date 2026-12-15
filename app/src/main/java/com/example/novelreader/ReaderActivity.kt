@@ -214,16 +214,20 @@ class ReaderActivity : AppCompatActivity() {
                     fullText = result.text
                     chapters = result.chapters
                     readerView.setContent(result.paginated, result.text.length)
-                    readerView.setLines(result.lines)
+                    readerView.setLines(result.lines, result.lineStarts)
                     loadingView.visibility = View.GONE
 
-                    // 续读定位
+                    // 续读定位：翻页模式按页，滚动模式按字符位置滚动
                     if (lastPos > 0 && result.paginated.starts.isNotEmpty()) {
-                        var idx = 0
-                        for (i in result.paginated.starts.indices) {
-                            if (result.paginated.starts[i] <= lastPos) idx = i else break
+                        if (readerView.isScrollMode()) {
+                            readerView.scrollToChar(lastPos)
+                        } else {
+                            var idx = 0
+                            for (i in result.paginated.starts.indices) {
+                                if (result.paginated.starts[i] <= lastPos) idx = i else break
+                            }
+                            readerView.setCurrentIndex(idx)
                         }
-                        readerView.setCurrentIndex(idx)
                     }
                     updateIndicator()
                 },
@@ -244,15 +248,19 @@ class ReaderActivity : AppCompatActivity() {
         val charsPerLine = (availW / fontSizePx).toInt().coerceIn(8, 60)
         val linesPerPage = (availH / (fontSizePx * settings.lineHeight)).toInt().coerceIn(5, 80)
         val oldPos = readerView.currentPosition()
-        loader.repaginate(fullText, charsPerLine, linesPerPage, availW, fontSizePx) { pg, lines ->
+        loader.repaginate(fullText, charsPerLine, linesPerPage, availW, fontSizePx) { pg, lines, lineStarts ->
             readerView.setContent(pg, fullText.length)
-            readerView.setLines(lines)
-            // 按字符位置恢复
-            var idx = 0
-            for (i in pg.starts.indices) {
-                if (pg.starts[i] <= oldPos) idx = i else break
+            readerView.setLines(lines, lineStarts)
+            // 按字符位置恢复：滚动模式滚到对应行，翻页模式切到对应页
+            if (readerView.isScrollMode()) {
+                readerView.scrollToChar(oldPos)
+            } else {
+                var idx = 0
+                for (i in pg.starts.indices) {
+                    if (pg.starts[i] <= oldPos) idx = i else break
+                }
+                readerView.setCurrentIndex(idx)
             }
-            readerView.setCurrentIndex(idx)
             updateIndicator()
         }
     }
@@ -339,25 +347,26 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun jumpToChapter(idx: Int) {
         if (idx !in chapters.indices) return
-        val target = chapters[idx].start
-        val pg = readerView.getStarts()
-        var page = 0
-        for (i in pg.indices) {
-            if (pg[i] <= target) page = i else break
-        }
-        readerView.setCurrentIndex(page)
-        saveProgress()
-        updateIndicator()
+        jumpToChar(chapters[idx].start)
     }
 
     private fun jumpToBookmark(idx: Int) {
         val bm = db.bookmarks(bookId).getOrNull(idx) ?: return
-        val pg = readerView.getStarts()
-        var page = 0
-        for (i in pg.indices) {
-            if (pg[i] <= bm.pos) page = i else break
+        jumpToChar(bm.pos)
+    }
+
+    /** 统一按字符位置跳转：滚动模式滚到目标行，翻页模式切到目标页 */
+    private fun jumpToChar(target: Int) {
+        if (readerView.isScrollMode()) {
+            readerView.scrollToChar(target)
+        } else {
+            val pg = readerView.getStarts()
+            var page = 0
+            for (i in pg.indices) {
+                if (pg[i] <= target) page = i else break
+            }
+            readerView.setCurrentIndex(page)
         }
-        readerView.setCurrentIndex(page)
         saveProgress()
         updateIndicator()
     }
