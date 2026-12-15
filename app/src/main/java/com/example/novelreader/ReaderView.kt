@@ -36,6 +36,10 @@ class ReaderView @JvmOverloads constructor(
 
     // 绘制
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT }
+    private val pagePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 12f
+        textAlign = Paint.Align.RIGHT
+    }
     private val paddingH = 48f
     private val paddingV = 40f
 
@@ -156,6 +160,7 @@ class ReaderView @JvmOverloads constructor(
     fun progress(): Float = currentPosition().toFloat() / fullTextLength
 
     fun goNext() {
+        if (animating) return // 动画中忽略新请求，防止重置导致页码不前进
         if (currentIndex >= pages.size - 1) {
             onAutoReachedEnd?.invoke()
             return
@@ -164,6 +169,7 @@ class ReaderView @JvmOverloads constructor(
             animDirection = 1
             slideOffset = 0f
             animating = true
+            invalidate() // 关键：必须触发重绘，动画循环由 onDraw 推进
         } else {
             currentIndex++
             onPageChanged?.invoke(currentIndex)
@@ -172,11 +178,13 @@ class ReaderView @JvmOverloads constructor(
     }
 
     fun goPrev() {
+        if (animating) return
         if (currentIndex <= 0) return
         if (pageMode == 0 || pageMode == 1) {
             animDirection = -1
             slideOffset = 0f
             animating = true
+            invalidate() // 关键：必须触发重绘
         } else {
             currentIndex--
             onPageChanged?.invoke(currentIndex)
@@ -231,32 +239,54 @@ class ReaderView @JvmOverloads constructor(
         }
     }
 
-    /** 翻页模式：绘制当前页（含滑动动画） */
+    /** 翻页模式：当前页 + 目标页双层绘制（仿真=整体平移，覆盖=目标页垫底当前页滑出） */
     private fun drawPageMode(canvas: Canvas) {
         val page = pages.getOrNull(currentIndex) ?: return
-        val offset = if (animating) slideOffset else 0f
-        val shift = (-width * offset * animDirection).toInt()
-
-        canvas.save()
-        canvas.translate(shift.toFloat(), 0f)
-        drawPageText(canvas, page)
-        canvas.restore()
-
-        if (animating) {
-            // 推进动画
-            slideOffset += 0.08f
-            if (slideOffset >= 1f) {
-                slideOffset = 0f
-                animating = false
-                currentIndex = if (animDirection > 0) {
-                    (currentIndex + 1).coerceAtMost(pages.size - 1)
-                } else {
-                    (currentIndex - 1).coerceAtLeast(0)
-                }
-                onPageChanged?.invoke(currentIndex)
-            }
-            postInvalidateOnAnimation()
+        if (!animating) {
+            drawPageText(canvas, page)
+            drawPageIndicator(canvas)
+            return
         }
+
+        val targetIdx = if (animDirection > 0) currentIndex + 1 else currentIndex - 1
+        val targetPage = pages.getOrNull(targetIdx)
+        val w = width.toFloat()
+
+        if (pageMode == 1) {
+            // 覆盖：目标页静止在下层，当前页向滑动方向滑出
+            if (targetPage != null) drawPageText(canvas, targetPage)
+            canvas.save()
+            canvas.translate(-w * slideOffset * animDirection, 0f)
+            drawPageText(canvas, page)
+            canvas.restore()
+        } else {
+            // 仿真：当前页滑出、目标页从另一侧滑入，整体平移
+            canvas.save()
+            canvas.translate(w * (1f - slideOffset) * animDirection, 0f)
+            if (targetPage != null) drawPageText(canvas, targetPage)
+            canvas.restore()
+            canvas.save()
+            canvas.translate(-w * slideOffset * animDirection, 0f)
+            drawPageText(canvas, page)
+            canvas.restore()
+        }
+        drawPageIndicator(canvas)
+
+        slideOffset += 0.06f
+        if (slideOffset >= 1f) {
+            slideOffset = 0f
+            animating = false
+            currentIndex = targetIdx
+            onPageChanged?.invoke(currentIndex)
+        }
+        postInvalidateOnAnimation()
+    }
+
+    /** 页码角标：跟随文字色（夜间自动变浅） */
+    private fun drawPageIndicator(canvas: Canvas) {
+        val indicator = "${currentIndex + 1}/${pages.size}"
+        pagePaint.color = (textColor and 0x00FFFFFF) or (0x66 shl 24)
+        canvas.drawText(indicator, width - paddingH, height - 16f, pagePaint)
     }
 
     /** 绘制一页文字：按行拆分（考虑中文宽度），逐行画 */
@@ -294,15 +324,6 @@ class ReaderView @JvmOverloads constructor(
         if (lineBuf.isNotEmpty() && linesDrawn < maxLines) {
             canvas.drawText(lineBuf.toString(), paddingH, y, textPaint)
         }
-
-        // 底部页码
-        val indicator = "${currentIndex + 1}/${pages.size}"
-        val ip = Paint(textPaint).apply {
-            color = Color.parseColor("#99000000")
-            textSize = 12f
-            textAlign = Paint.Align.RIGHT
-        }
-        canvas.drawText(indicator, width - paddingH, height - 16f, ip)
     }
 
     /** 滚动模式：把所有页文字连起来，按滚动偏移绘制 */

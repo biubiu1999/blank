@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -23,6 +22,7 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var titleText: TextView
     private lateinit var pageIndicator: TextView
     private lateinit var autoStatus: TextView
+    private lateinit var barActions: List<TextView>
 
     private var bookId = 0L
     private var bookName = ""
@@ -70,12 +70,19 @@ class ReaderActivity : AppCompatActivity() {
         titleText.text = bookName
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
-        findViewById<Button>(R.id.btnCatalog).setOnClickListener { openCatalog() }
-        findViewById<Button>(R.id.btnBookmark).setOnClickListener { addBookmark() }
-        findViewById<Button>(R.id.btnNight).setOnClickListener { toggleNight() }
-        findViewById<Button>(R.id.btnAuto).setOnClickListener { openAutoSheet() }
-        findViewById<Button>(R.id.btnSettings).setOnClickListener { openSettingsSheet() }
-        findViewById<Button>(R.id.btnStopAuto).setOnClickListener { stopAuto() }
+        barActions = listOf(
+            findViewById(R.id.btnCatalog),
+            findViewById(R.id.btnBookmark),
+            findViewById(R.id.btnNight),
+            findViewById(R.id.btnAuto),
+            findViewById(R.id.btnSettings),
+        )
+        barActions[0].setOnClickListener { openCatalog() }
+        barActions[1].setOnClickListener { addBookmark() }
+        barActions[2].setOnClickListener { toggleNight() }
+        barActions[3].setOnClickListener { openAutoSheet() }
+        barActions[4].setOnClickListener { openSettingsSheet() }
+        findViewById<TextView>(R.id.btnStopAuto).setOnClickListener { stopAuto() }
     }
 
     private fun setupReader() {
@@ -105,6 +112,10 @@ class ReaderActivity : AppCompatActivity() {
         val barText = theme.text
         titleText.setTextColor(barText)
         pageIndicator.setTextColor(barText)
+        barActions.forEach { it.setTextColor(barText) }
+        // 夜间按钮文字随状态切换
+        val isNight = settings.bgColor == 0xFF1C1C1E.toInt()
+        findViewById<TextView>(R.id.btnNight).text = if (isNight) "日间模式" else "夜间模式"
         // 夜间主题下沉状态栏颜色
         window.statusBarColor = theme.bg
     }

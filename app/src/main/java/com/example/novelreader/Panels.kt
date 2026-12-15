@@ -1,17 +1,45 @@
 package com.example.novelreader
 
-import android.graphics.Color
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.fragment.app.FragmentActivity
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.example.novelreader.Settings.Companion.THEMES
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.switchmaterial.SwitchMaterial
 
-/** 排版设置面板：字号 / 行距 / 背景色 / 翻页方式 */
+/**
+ * 阅读设置 / 自动阅读弹层。
+ * 视觉规范：面板背景与文字色跟随当前阅读主题（夜间自动变深），
+ * 顶部圆角卡片、主题选择为圆形色块、翻页方式为胶囊 chips、主按钮为填充胶囊。
+ */
+
+/** 顶部圆角面板背景 */
+private fun panelBg(color: Int, dens: Float): GradientDrawable = GradientDrawable().apply {
+    setColor(color)
+    cornerRadii = floatArrayOf(
+        26f * dens, 26f * dens,
+        26f * dens, 26f * dens,
+        0f, 0f, 0f, 0f,
+    )
+}
+
+/** 胶囊/chip 背景：可选中填充或描边 */
+private fun pillBg(fill: Int, stroke: Int, strokeW: Float, radiusDp: Float, dens: Float): GradientDrawable =
+    GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = radiusDp * dens
+        if (strokeW > 0f) setStroke((strokeW * dens).toInt(), stroke)
+    }
+
+/** 文字色 60% 透明版（次级文字） */
+private fun faded(color: Int): Int = (0x99 shl 24) or (color and 0x00FFFFFF)
+
 object SettingsSheet {
     fun show(
         activity: FragmentActivity,
@@ -21,96 +49,177 @@ object SettingsSheet {
         onAutoOpen: () -> Unit,
     ) {
         val ctx = activity
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 40, 48, 48)
+        val dens = ctx.resources.displayMetrics.density
+        fun dp(v: Float): Int = (v * dens).toInt()
+
+        var theme = THEMES.firstOrNull { it.bg == settings.bgColor } ?: THEMES[0]
+        val subViews = ArrayList<TextView>()
+        val seekViews = ArrayList<SeekBar>()
+        val chips = ArrayList<TextView>()
+        val dots = ArrayList<Pair<View, Settings.Theme>>()
+
+        // —— 先创建全部控件，再定义刷新函数（Kotlin 局部函数只能引用已声明变量）——
+        val title = TextView(ctx).apply {
+            text = "排版设置"
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
         }
 
-        fun sectionTitle(text: String) = TextView(ctx).apply {
+        fun sectionLabel(text: String): TextView = TextView(ctx).apply {
             this.text = text
-            textSize = 14f
-            setTextColor(Color.parseColor("#666666"))
-            setPadding(0, 24, 0, 8)
+            textSize = 13f
+            subViews.add(this)
+        }
+
+        fun labelRow(label: String, value: TextView): LinearLayout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(sectionLabel(label), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(value)
+        }
+
+        fun spacer(h: Float): View = View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(1, dp(h))
         }
 
         // 字号
-        root.addView(sectionTitle("字号"))
-        val sizeLabel = TextView(ctx).apply { textSize = 14f; gravity = Gravity.END }
-        val sizeSeek = SeekBar(ctx).apply { max = 30; progress = settings.fontSize.toInt() }
-        sizeSeek.setOnSeekBarChangeListener(simpleSeek { p ->
-            settings.fontSize = p.coerceAtLeast(12).toFloat()
-            sizeLabel.text = "${settings.fontSize.toInt()}sp"
-            onLayoutChanged()
-        })
-        sizeLabel.text = "${settings.fontSize.toInt()}sp"
-        root.addView(sizeSeek)
-        root.addView(sizeLabel)
-
+        val sizeValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
+        val sizeSeek = SeekBar(ctx).apply { max = 28; progress = settings.fontSize.toInt() - 12 }
         // 行距
-        root.addView(sectionTitle("行距"))
-        val lineSeek = SeekBar(ctx).apply { max = 25; progress = ((settings.lineHeight - 1.2f) * 10).toInt() }
-        lineSeek.setOnSeekBarChangeListener(simpleSeek { p ->
-            settings.lineHeight = 1.2f + p / 10f
-            onLayoutChanged()
-        })
-        root.addView(lineSeek)
-
-        // 背景色
-        root.addView(sectionTitle("背景色 / 主题"))
-        val colorsRow = LinearLayout(ctx).apply {
+        val lineValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
+        val lineSeek = SeekBar(ctx).apply { max = 16; progress = ((settings.lineHeight - 1.2f) * 10).toInt() }
+        // 主题色块
+        val dotsRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         THEMES.forEach { t ->
-            Button(ctx).apply {
-                text = t.name
-                textSize = 12f
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    setMargins(2, 0, 2, 0)
+            val dot = View(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(34f), dp(34f)).apply {
+                    setMargins(dp(9f), 0, dp(9f), 0)
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(t.bg)
+                    setStroke(dp(2f), 0x33888888)
                 }
                 setOnClickListener {
                     settings.bgColor = t.bg
                     settings.textColor = t.text
+                    theme = THEMES.firstOrNull { it.bg == t.bg } ?: t
                     onStyleChanged()
+                    refreshAll()
                 }
-                colorsRow.addView(this)
             }
+            dots.add(dot to t)
+            dotsRow.addView(dot)
         }
-        root.addView(colorsRow)
-
-        // 翻页方式
-        root.addView(sectionTitle("翻页方式"))
-        val modes = arrayOf("仿真", "覆盖", "无动画", "滚动")
-        val modeRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        modes.forEachIndexed { i, label ->
-            Button(ctx).apply {
+        // 翻页方式 chips
+        val chipsRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("仿真", "覆盖", "无动画", "滚动").forEachIndexed { i, label ->
+            val chip = TextView(ctx).apply {
                 text = label
-                textSize = 12f
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                textSize = 13f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, dp(34f), 1f).apply {
+                    setMargins(dp(4f), 0, dp(4f), 0)
+                }
                 setOnClickListener {
                     settings.pageMode = i
                     onStyleChanged()
+                    refreshAll()
                 }
-                modeRow.addView(this)
+            }
+            chips.add(chip)
+            chipsRow.addView(chip)
+        }
+        // 自动阅读入口（描边按钮）
+        val sheet = BottomSheetDialog(ctx)
+        val outlineBtn = TextView(ctx).apply {
+            text = "自动阅读设置"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(44f),
+            ).apply { topMargin = dp(22f) }
+            setOnClickListener {
+                sheet.dismiss()
+                onAutoOpen()
             }
         }
-        root.addView(modeRow)
 
-        val sheet = BottomSheetDialog(ctx)
-        val autoBtn = Button(ctx).apply {
-            text = "自动阅读设置"
-            setOnClickListener { sheet.dismiss(); onAutoOpen() }
+        fun styleChip(tv: TextView, selected: Boolean) {
+            tv.background = if (selected) {
+                pillBg(theme.text, 0, 0f, 16f, dens)
+            } else {
+                pillBg((0x14 shl 24) or (theme.text and 0x00FFFFFF), faded(theme.text), 1f, 16f, dens)
+            }
+            tv.setTextColor(if (selected) theme.bg else faded(theme.text))
         }
-        root.addView(autoBtn)
 
+        fun refreshAll() {
+            panel.background = panelBg(theme.bg, dens)
+            title.setTextColor(theme.text)
+            subViews.forEach { it.setTextColor(faded(theme.text)) }
+            seekViews.forEach {
+                it.progressTintList = ColorStateList.valueOf(theme.text)
+                it.thumbTintList = ColorStateList.valueOf(theme.text)
+            }
+            chips.forEachIndexed { i, tv -> styleChip(tv, settings.pageMode == i) }
+            dots.forEach { (v, t) ->
+                (v.background as GradientDrawable).setStroke(
+                    dp(2f),
+                    if (t.bg == settings.bgColor) theme.text else 0x33888888,
+                )
+            }
+            outlineBtn.setTextColor(theme.text)
+            (outlineBtn.background as GradientDrawable).setStroke(dp(1f), faded(theme.text))
+        }
+
+        // 事件绑定
+        sizeSeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            settings.fontSize = (p + 12).toFloat()
+            sizeValue.text = "${p + 12}sp"
+            onLayoutChanged()
+        })
+        sizeValue.text = "${settings.fontSize.toInt()}sp"
+        lineSeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            settings.lineHeight = 1.2f + p / 10f
+            lineValue.text = "%.1fx".format(settings.lineHeight)
+            onLayoutChanged()
+        })
+        lineValue.text = "%.1fx".format(settings.lineHeight)
+        seekViews.add(sizeSeek)
+        seekViews.add(lineSeek)
+
+        // —— 按布局顺序组装 ——
+        panel.addView(title, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(6f) })
+        panel.addView(spacer(10f))
+        panel.addView(labelRow("字号", sizeValue))
+        panel.addView(sizeSeek)
+        panel.addView(spacer(14f))
+        panel.addView(labelRow("行距", lineValue))
+        panel.addView(lineSeek)
+        panel.addView(spacer(18f))
+        panel.addView(sectionLabel("主题"))
+        panel.addView(spacer(8f))
+        panel.addView(dotsRow)
+        panel.addView(spacer(18f))
+        panel.addView(sectionLabel("翻页方式"))
+        panel.addView(spacer(8f))
+        panel.addView(chipsRow)
+        panel.addView(outlineBtn)
+
+        refreshAll()
         sheet.apply {
-            setContentView(root)
+            setContentView(panel)
             show()
         }
     }
 }
 
-/** 自动阅读面板：翻页间隔 / 滚动速度 / 方式 */
 object AutoSheet {
     fun show(
         activity: FragmentActivity,
@@ -118,61 +227,104 @@ object AutoSheet {
         onStart: (Boolean, Float, Long) -> Unit,
     ) {
         val ctx = activity
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(48, 40, 48, 48)
+        val dens = ctx.resources.displayMetrics.density
+        fun dp(v: Float): Int = (v * dens).toInt()
+
+        val theme = THEMES.firstOrNull { it.bg == settings.bgColor } ?: THEMES[0]
+        val text = theme.text
+        val sub = faded(text)
+
+        fun spacer(h: Float): View = View(ctx).apply {
+            layoutParams = LinearLayout.LayoutParams(1, dp(h))
         }
 
-        fun label(text: String) = TextView(ctx).apply {
-            this.text = text; textSize = 14f; setTextColor(Color.parseColor("#666666")); setPadding(0, 20, 0, 8)
+        val title = TextView(ctx).apply {
+            text = "自动阅读"
+            textSize = 16f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(text)
         }
 
-        val scrollSwitch = android.widget.CheckBox(ctx).apply {
-            text = "使用自动滚动（不勾则为自动翻页）"
-            isChecked = false
+        val scrollSwitch = SwitchMaterial(ctx).apply {
+            text = "自动滚动模式（关闭则为自动翻页）"
             textSize = 14f
+            setTextColor(text)
+            thumbTintList = ColorStateList.valueOf(text)
+            trackTintList = ColorStateList.valueOf((0x3F shl 24) or (text and 0x00FFFFFF))
         }
-        root.addView(scrollSwitch)
 
-        root.addView(label("翻页间隔（秒）"))
-        val intervalSeek = SeekBar(ctx).apply { max = 29; progress = (settings.autoInterval / 1000).toInt() - 3 }
-        val intervalLabel = TextView(ctx).apply { textSize = 13f }
-        fun updateIntervalLabel() {
-            intervalLabel.text = "${(intervalSeek.progress + 3)} 秒 / 页"
-        }
-        intervalSeek.setOnSeekBarChangeListener(simpleSeek { updateIntervalLabel() })
-        updateIntervalLabel()
-        root.addView(intervalSeek)
-        root.addView(intervalLabel)
+        val intervalValue = TextView(ctx).apply { textSize = 13f; setTextColor(sub) }
+        val intervalSeek = SeekBar(ctx).apply { max = 27; progress = (settings.autoInterval / 1000).toInt() - 3 }
+        intervalSeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            intervalValue.text = "${p + 3} 秒 / 页"
+        })
+        intervalValue.text = "${(settings.autoInterval / 1000).toInt()} 秒 / 页"
 
-        root.addView(label("滚动速度"))
-        val speedSeek = SeekBar(ctx).apply { max = 40; progress = (settings.scrollSpeed * 10).toInt() }
-        val speedLabel = TextView(ctx).apply { textSize = 13f }
-        fun updateSpeedLabel() {
-            speedLabel.text = "速度 ${(speedSeek.progress / 10f + 0.3f)}"
+        val speedValue = TextView(ctx).apply { textSize = 13f; setTextColor(sub) }
+        val speedSeek = SeekBar(ctx).apply { max = 27; progress = ((settings.scrollSpeed - 0.3f) * 10).toInt() }
+        speedSeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            speedValue.text = "%.1fx".format(0.3f + p / 10f)
+        })
+        speedValue.text = "%.1fx".format(settings.scrollSpeed)
+        listOf(intervalSeek, speedSeek).forEach {
+            it.progressTintList = ColorStateList.valueOf(text)
+            it.thumbTintList = ColorStateList.valueOf(text)
         }
-        speedSeek.setOnSeekBarChangeListener(simpleSeek { updateSpeedLabel() })
-        updateSpeedLabel()
-        root.addView(speedSeek)
-        root.addView(speedLabel)
+
+        fun label(text: String): TextView = TextView(ctx).apply {
+            this.text = text; textSize = 13f; setTextColor(sub)
+        }
+
+        fun labelRow(l: TextView, v: TextView): LinearLayout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(l, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(v)
+        }
+
+        val startBtn = TextView(ctx).apply {
+            text = "开始自动阅读"
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(theme.bg)
+            background = pillBg(text, 0, 0f, 14f, dens)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(46f),
+            ).apply { topMargin = dp(24f) }
+        }
 
         val sheet = BottomSheetDialog(ctx)
-        val startBtn = Button(ctx).apply {
-            text = "开始自动阅读"
-            setOnClickListener {
-                val scrollMode = scrollSwitch.isChecked
-                val interval = (intervalSeek.progress + 3) * 1000L
-                val speed = speedSeek.progress / 10f + 0.3f
-                settings.autoInterval = interval
-                settings.scrollSpeed = speed
-                sheet.dismiss()
-                onStart(scrollMode, speed, interval)
-            }
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22f), dp(20f), dp(22f), dp(28f))
+            background = panelBg(theme.bg, dens)
         }
-        root.addView(startBtn)
+
+        startBtn.setOnClickListener {
+            val interval = (intervalSeek.progress + 3) * 1000L
+            val speed = 0.3f + speedSeek.progress / 10f
+            settings.autoInterval = interval
+            settings.scrollSpeed = speed
+            sheet.dismiss()
+            onStart(scrollSwitch.isChecked, speed, interval)
+        }
+
+        panel.addView(title, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(6f) })
+        panel.addView(spacer(12f))
+        panel.addView(scrollSwitch)
+        panel.addView(spacer(16f))
+        panel.addView(labelRow(label("翻页间隔"), intervalValue))
+        panel.addView(intervalSeek)
+        panel.addView(spacer(14f))
+        panel.addView(labelRow(label("滚动速度"), speedValue))
+        panel.addView(speedSeek)
+        panel.addView(startBtn)
 
         sheet.apply {
-            setContentView(root)
+            setContentView(panel)
             show()
         }
     }

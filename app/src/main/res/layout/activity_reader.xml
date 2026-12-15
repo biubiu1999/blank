@@ -71,44 +71,45 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- 底部菜单栏 -->
+    <!-- 底部菜单栏：纯文字按钮 + 涟漪反馈，颜色随主题 -->
     <LinearLayout
         android:id="@+id/bottomBar"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="58dp"
         android:layout_gravity="bottom"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="@color/book_bg"
-        android:elevation="2dp"
+        android:elevation="3dp"
         android:visibility="gone">
 
-        <Button android:id="@+id/btnCatalog" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="@string/catalog" android:textSize="12sp" />
-        <Button android:id="@+id/btnBookmark" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="@string/bookmark" android:textSize="12sp" />
-        <Button android:id="@+id/btnNight" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="@string/night_mode" android:textSize="12sp" />
-        <Button android:id="@+id/btnAuto" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="@string/auto_read" android:textSize="12sp" />
-        <Button android:id="@+id/btnSettings" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="@string/settings" android:textSize="12sp" />
+        <TextView android:id="@+id/btnCatalog" style="@style/ReaderBarAction"
+            android:text="@string/catalog" />
+        <TextView android:id="@+id/btnBookmark" style="@style/ReaderBarAction"
+            android:text="@string/bookmark" />
+        <TextView android:id="@+id/btnNight" style="@style/ReaderBarAction"
+            android:text="@string/night_mode" />
+        <TextView android:id="@+id/btnAuto" style="@style/ReaderBarAction"
+            android:text="@string/auto_read" />
+        <TextView android:id="@+id/btnSettings" style="@style/ReaderBarAction"
+            android:text="@string/settings" />
     </LinearLayout>
 
-    <!-- 自动阅读悬浮条 -->
+    <!-- 自动阅读悬浮条：圆角胶囊 -->
     <LinearLayout
         android:id="@+id/autoBar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="24dp"
+        android:layout_marginBottom="28dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:background="#CC222222"
-        android:paddingStart="16dp"
-        android:paddingEnd="8dp"
+        android:background="@drawable/bg_auto_pill"
+        android:paddingStart="18dp"
+        android:paddingEnd="10dp"
         android:paddingTop="8dp"
         android:paddingBottom="8dp"
+        android:elevation="6dp"
         android:visibility="gone">
 
         <TextView
@@ -119,16 +120,19 @@
             android:textColor="@color/white"
             android:textSize="13sp" />
 
-        <Button
+        <TextView
             android:id="@+id/btnStopAuto"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
+            android:background="@drawable/bg_stop_pill"
+            android:gravity="center"
             android:text="@string/pause"
-            android:textSize="12sp"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp" />
+            android:textColor="@color/white"
+            android:textSize="13sp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp" />
     </LinearLayout>
 </FrameLayout>

@@ -61,6 +61,10 @@ class MainActivity : AppCompatActivity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "text/plain"
+            // 支持一次选中多个 txt
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            // 部分文件管理器把 txt 标为 octet-stream / 通配 text，一并放行
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "text/*", "application/octet-stream"))
         }
         startActivityForResult(intent, REQ_IMPORT)
     }
@@ -68,28 +72,38 @@ class MainActivity : AppCompatActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQ_IMPORT || resultCode != RESULT_OK) return
-        val uri: Uri = data?.data ?: return
-        val displayName = getDisplayName(uri) ?: "未命名"
-        val name = displayName.substringBeforeLast('.', displayName)
+
+        // 多选在 clipData，单选在 data；统一收集后批量导入
+        val uris = mutableListOf<Uri>()
+        data?.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) uris.add(clip.getItemAt(i).uri)
+        }
+        if (uris.isEmpty()) data?.data?.let { uris.add(it) }
+        if (uris.isEmpty()) return
 
         loading.visibility = View.VISIBLE
         executor.execute {
-            try {
-                // 流式复制到 App 私有目录，不把整本加载进内存
-                val booksDir = File(filesDir, "books").apply { mkdirs() }
-                val dest = File(booksDir, "${System.currentTimeMillis()}.txt")
-                copyStream(uri, dest)
-                mainHandler.post {
-                    loading.visibility = View.GONE
+            var ok = 0
+            var fail = 0
+            val booksDir = File(filesDir, "books").apply { mkdirs() }
+            for ((i, uri) in uris.withIndex()) {
+                try {
+                    val displayName = getDisplayName(uri) ?: "未命名"
+                    val name = displayName.substringBeforeLast('.', displayName)
+                    // 时间戳 + 序号保证批量导入时文件名唯一
+                    val dest = File(booksDir, "${System.currentTimeMillis()}_$i.txt")
+                    copyStream(uri, dest)
                     db.insertBook(name, dest.absolutePath)
-                    refreshBooks()
-                    Toast.makeText(this, "已导入：$name", Toast.LENGTH_SHORT).show()
+                    ok++
+                } catch (t: Throwable) {
+                    fail++
                 }
-            } catch (t: Throwable) {
-                mainHandler.post {
-                    loading.visibility = View.GONE
-                    Toast.makeText(this, "导入失败：${t.message}", Toast.LENGTH_LONG).show()
-                }
+            }
+            mainHandler.post {
+                loading.visibility = View.GONE
+                refreshBooks()
+                val msg = if (fail == 0) "已导入 $ok 本" else "已导入 $ok 本，失败 $fail 本"
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             }
         }
     }

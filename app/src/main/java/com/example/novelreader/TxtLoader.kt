@@ -3,6 +3,9 @@ package com.example.novelreader
 import android.os.Handler
 import android.os.Looper
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 import java.nio.charset.Charset
 import java.util.concurrent.Executors
 
@@ -60,16 +63,39 @@ class TxtLoader {
         }
     }
 
-    /** UTF-8 优先，失败按 GBK（国内下载的 txt 多数是 GBK） */
+    /**
+     * 编码探测：BOM → UTF-8 严格校验 → GB18030 严格校验 → 兜底。
+     * 关键点：String(bytes, UTF_8) 遇到非法字节是「静默替换成 U+FFFD」而不是抛异常，
+     * 旧实现靠 try/catch 判编码永远走 UTF-8 分支，GBK 文件必然乱码。
+     * 必须用 CharsetDecoder 的 REPORT 模式让非法字节真的抛异常，才能正确回退到 GBK。
+     */
     private fun decode(bytes: ByteArray): String {
+        // UTF-8 BOM
+        if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) {
+            return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
+        }
+        // UTF-16LE BOM
+        if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+        }
+        // 严格校验 UTF-8：合法即确认（非法 GBK 字节序列几乎不可能恰好构成合法 UTF-8）
+        strictDecode(bytes, Charsets.UTF_8)?.let { return it }
+        // 回退 GB18030（GBK 超集，覆盖简繁中文 txt）
+        strictDecode(bytes, Charset.forName("GB18030"))?.let { return it }
+        // 极端兜底：替换解码，保证不崩溃
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    /** 严格解码：任何非法/不可映射字节序列都抛 CharacterCodingException → 返回 null */
+    private fun strictDecode(bytes: ByteArray, cs: Charset): String? {
         return try {
-            String(bytes, Charset.forName("UTF-8"))
-        } catch (_: Exception) {
-            try {
-                String(bytes, Charset.forName("GBK"))
-            } catch (_: Exception) {
-                String(bytes, Charset.forName("UTF-8"))
-            }
+            cs.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (_: CharacterCodingException) {
+            null
         }
     }
 

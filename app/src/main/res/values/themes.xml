@@ -14,4 +14,15 @@
         <item name="android:statusBarColor">@color/book_bg</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <!-- 阅读器底部菜单按钮：纯文字 + 涟漪反馈，无系统按钮灰底 -->
+    <style name="ReaderBarAction">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">1</item>
+    </style>
 </resources>
