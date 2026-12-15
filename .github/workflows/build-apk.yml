@@ -38,9 +38,12 @@ jobs:
           ls -lh "$APK"
           echo "SIGNED_APK_OK"
 
+      - name: 重命名为 blank.apk
+        run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/blank.apk
+
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4
         with:
-          name: novel-reader-native-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: blank-apk
+          path: app/build/outputs/apk/release/blank.apk
           retention-days: 30
