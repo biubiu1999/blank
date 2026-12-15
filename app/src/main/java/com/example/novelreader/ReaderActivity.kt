@@ -202,15 +202,18 @@ class ReaderActivity : AppCompatActivity() {
     private fun loadBook() {
         loadingView.visibility = View.VISIBLE
         readerView.post {
-            val availW = readerView.width - 96f
-            val availH = readerView.height - 80f - readerView.bottomInset
-            val charsPerLine = (availW / settings.fontSize).toInt().coerceIn(8, 60)
-            val linesPerPage = (availH / (settings.fontSize * settings.lineHeight)).toInt().coerceIn(5, 80)
-            loader.load(bookPath, charsPerLine, linesPerPage,
+            val dens = resources.displayMetrics.density
+            val fontSizePx = settings.fontSize * dens
+            val availW = readerView.width - 96f * dens
+            val availH = readerView.height - 80f * dens - readerView.bottomInset
+            val charsPerLine = (availW / fontSizePx).toInt().coerceIn(8, 60)
+            val linesPerPage = (availH / (fontSizePx * settings.lineHeight)).toInt().coerceIn(5, 80)
+            loader.load(bookPath, charsPerLine, linesPerPage, availW, fontSizePx,
                 onDone = { result ->
                     fullText = result.text
                     chapters = result.chapters
                     readerView.setContent(result.paginated, result.text.length)
+                    readerView.setLines(result.lines)
                     loadingView.visibility = View.GONE
 
                     // 续读定位
@@ -233,13 +236,16 @@ class ReaderActivity : AppCompatActivity() {
 
     /** 改字号/行距后，用已读入的文本后台重排版，不重读文件 */
     private fun repaginate() {
-        val availW = readerView.width - 96f
-        val availH = readerView.height - 80f - readerView.bottomInset
-        val charsPerLine = (availW / settings.fontSize).toInt().coerceIn(8, 60)
-        val linesPerPage = (availH / (settings.fontSize * settings.lineHeight)).toInt().coerceIn(5, 80)
+        val dens = resources.displayMetrics.density
+        val fontSizePx = settings.fontSize * dens
+        val availW = readerView.width - 96f * dens
+        val availH = readerView.height - 80f * dens - readerView.bottomInset
+        val charsPerLine = (availW / fontSizePx).toInt().coerceIn(8, 60)
+        val linesPerPage = (availH / (fontSizePx * settings.lineHeight)).toInt().coerceIn(5, 80)
         val oldPos = readerView.currentPosition()
-        loader.repaginate(fullText, charsPerLine, linesPerPage) { pg ->
+        loader.repaginate(fullText, charsPerLine, linesPerPage, availW, fontSizePx) { pg, lines ->
             readerView.setContent(pg, fullText.length)
+            readerView.setLines(lines)
             // 按字符位置恢复
             var idx = 0
             for (i in pg.starts.indices) {

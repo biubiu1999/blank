@@ -9,7 +9,7 @@ class Settings(context: Context) {
         context.applicationContext.getSharedPreferences("reader_settings", Context.MODE_PRIVATE)
 
     var fontSize: Float
-        get() = sp.getFloat("font_size", 19f)
+        get() = sp.getFloat("font_size", 22f)
         set(value) = sp.edit().putFloat("font_size", value).apply()
 
     var lineHeight: Float

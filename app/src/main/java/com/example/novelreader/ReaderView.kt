@@ -27,17 +27,21 @@ class ReaderView @JvmOverloads constructor(
     private var currentIndex = 0
     private var fullTextLength = 1
 
-    // 样式
+    // 滚动模式预断行（后台构建一次，反复绘制）
+    private var lines: List<String> = emptyList()
+
+    // 样式（字号统一转成像素，避免高密度屏字体过小）
     private var bgColor = 0xFFF7F4EC.toInt()
     private var textColor = 0xFF333333.toInt()
-    private var fontSize = 19f
+    private var fontSizePx = 19f * 3f
     private var lineHeight = 1.7f
     private var pageMode = 0 // 0仿真 1覆盖 2无动画 3滚动
 
     // 绘制
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT }
-    private val paddingH = 48f
-    private val paddingV = 40f
+    private val density = resources.displayMetrics.density
+    private val paddingH = 48f * density
+    private val paddingV = 40f * density
 
     /** 底部让出的像素高度（常驻状态栏），分页预算与绘制都避开 */
     var bottomInset = 0f
@@ -130,12 +134,19 @@ class ReaderView @JvmOverloads constructor(
     fun setStyle(bg: Int, text: Int, size: Float, line: Float, mode: Int) {
         bgColor = bg
         textColor = text
-        fontSize = size
+        fontSizePx = size * resources.displayMetrics.density
         lineHeight = line
         pageMode = mode
         textPaint.color = text
-        textPaint.textSize = size
+        textPaint.textSize = fontSizePx
         setBackgroundColor(bg)
+        recalcMaxScroll()
+        invalidate()
+    }
+
+    /** 滚动模式的预断行数据（由 TxtLoader 后台构建） */
+    fun setLines(l: List<String>) {
+        lines = l
         recalcMaxScroll()
         invalidate()
     }
@@ -216,11 +227,16 @@ class ReaderView @JvmOverloads constructor(
     }
 
     private fun recalcMaxScroll() {
-        // 粗略估算滚动总高度：每页按可见高度换算（避开底部状态栏）
         val visibleH = (height - paddingV * 2 - bottomInset).coerceAtLeast(1f)
-        val pageCount = pages.size.coerceAtLeast(1)
-        val total = visibleH * pageCount
-        maxScrollY = (total - visibleH).coerceAtLeast(0f)
+        maxScrollY = if (lines.isNotEmpty()) {
+            // 精确：滚动总高 = 全部行高 + 上下边距；可视区之外即为可滚动量
+            val total = lines.size * fontSizePx * lineHeight + paddingV * 2 + bottomInset
+            (total - height).coerceAtLeast(0f)
+        } else {
+            // 行数据未就绪时退回按页估算
+            val pageCount = pages.size.coerceAtLeast(1)
+            (visibleH * (pageCount - 1)).coerceAtLeast(0f)
+        }
         scrollY = scrollY.coerceIn(0f, maxScrollY)
     }
 
@@ -286,10 +302,10 @@ class ReaderView @JvmOverloads constructor(
 
     /** 绘制一页文字：按行拆分（考虑中文宽度），逐行画 */
     private fun drawPageText(canvas: Canvas, page: String) {
-        val lineH = fontSize * lineHeight
+        val lineH = fontSizePx * lineHeight
         val availW = width - paddingH * 2
         val maxLines = ((height - paddingV * 2 - bottomInset) / lineH).toInt().coerceAtLeast(1)
-        var y = paddingV + fontSize
+        var y = paddingV + fontSizePx
 
         var lineBuf = StringBuilder()
         var lineWidth = 0f
@@ -297,7 +313,7 @@ class ReaderView @JvmOverloads constructor(
 
         for (ch in page) {
             if (linesDrawn >= maxLines) break
-            val cw = if (ch.code < 128) textPaint.measureText(ch.toString()) else fontSize
+            val cw = if (ch.code < 128) textPaint.measureText(ch.toString()) else fontSizePx
             if (lineWidth + cw > availW && lineBuf.isNotEmpty()) {
                 canvas.drawText(lineBuf.toString(), paddingH, y, textPaint)
                 lineBuf.setLength(0)
@@ -321,45 +337,24 @@ class ReaderView @JvmOverloads constructor(
         }
     }
 
-    /** 滚动模式：把所有页文字连起来，按滚动偏移绘制 */
+    /**
+     * 滚动模式：基于预断行数组绘制可视窗口。
+     * 修复：旧实现 y 用全局行号累加，滚得越多文字被画到屏幕外越远（大面积空白），
+     * 且每帧从第一行扫描全文，越滚越卡。现在只绘制 [first, first+visible) 的行，
+     * 屏幕坐标 = paddingV + (行号 - 首行) * 行高 - 首行露出部分。
+     */
     private fun drawScrollMode(canvas: Canvas) {
-        val lineH = fontSize * lineHeight
-        val availW = width - paddingH * 2
-        val startLine = (scrollY / lineH).toInt().coerceAtLeast(0)
-        val visibleLines = (((height - paddingV * 2 - bottomInset) / lineH).toInt()) + 2
+        if (lines.isEmpty()) return
+        val lineH = fontSizePx * lineHeight
+        val contentH = height - paddingV * 2 - bottomInset
+        val first = (scrollY / lineH).toInt().coerceIn(0, lines.size - 1)
+        val frac = scrollY - first * lineH // 首行在屏幕顶部以上露出的部分
+        val visible = (contentH / lineH).toInt() + 2
+        val last = (first + visible).coerceAtMost(lines.size)
 
-        // 生成可见区间的行（跨页连续）
-        var lineIndex = 0
-        var y = paddingV - (scrollY - startLine * lineH)
-        for (page in pages) {
-            var lineBuf = StringBuilder()
-            var lineWidth = 0f
-            for (ch in page) {
-                val cw = if (ch.code < 128) textPaint.measureText(ch.toString()) else fontSize
-                if (lineWidth + cw > availW && lineBuf.isNotEmpty()) {
-                    if (lineIndex in startLine until startLine + visibleLines) {
-                        canvas.drawText(lineBuf.toString(), paddingH, y + fontSize, textPaint)
-                    }
-                    lineBuf.setLength(0)
-                    lineWidth = 0f
-                    y += lineH
-                    lineIndex++
-                }
-                if (ch == '\n') {
-                    if (lineIndex in startLine until startLine + visibleLines) {
-                        canvas.drawText(lineBuf.toString(), paddingH, y + fontSize, textPaint)
-                    }
-                    lineBuf.setLength(0)
-                    lineWidth = 0f
-                    y += lineH
-                    lineIndex++
-                } else {
-                    lineBuf.append(ch)
-                    lineWidth += cw
-                }
-                if (lineIndex >= startLine + visibleLines) break
-            }
-            if (lineIndex >= startLine + visibleLines) break
+        for (k in first until last) {
+            val y = paddingV + (k - first) * lineH - frac
+            canvas.drawText(lines[k], paddingH, y + fontSizePx, textPaint)
         }
     }
 }
