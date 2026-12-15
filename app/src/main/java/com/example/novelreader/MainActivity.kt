@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         db = DbHelper(this)
+        BookCache.init(cacheDir)
         recycler = findViewById(R.id.recycler)
         emptyView = findViewById(R.id.emptyView)
         loading = findViewById(R.id.progressBar)
@@ -141,6 +142,7 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(getString(R.string.delete)) { _, _ ->
                 db.deleteBook(book.id)
                 File(book.path).delete()
+                BookCache.invalidate(book.path) // 同步清理两级缓存
                 refreshBooks()
             }
             .show()
