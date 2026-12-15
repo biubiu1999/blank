@@ -68,6 +68,7 @@ class ReaderView @JvmOverloads constructor(
     var onTapCenter: (() -> Unit)? = null
     var onTapEdge: ((Int) -> Unit)? = null // 0上一页 1下一页
     var onAutoReachedEnd: (() -> Unit)? = null
+    var onScrollProgress: (() -> Unit)? = null // 滚动位置变化（手动拖动/惯性/自动滚动），驱动状态栏刷新
 
     private val gesture = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean = true
@@ -122,6 +123,7 @@ class ReaderView @JvmOverloads constructor(
             if (pageMode == 3) {
                 scroller.forceFinished(true) // 手指拖动期间终止惯性
                 scrollY = (scrollY + distanceY).coerceIn(0f, maxScrollY)
+                onScrollProgress?.invoke() // 手动拖动也实时刷新状态栏
                 invalidate()
                 return true
             }
@@ -133,6 +135,7 @@ class ReaderView @JvmOverloads constructor(
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
             scrollY = scroller.currY.toFloat().coerceIn(0f, maxScrollY)
+            onScrollProgress?.invoke() // 惯性滑行期间实时刷新状态栏
             invalidate()
             postInvalidateOnAnimation()
         }
@@ -202,14 +205,15 @@ class ReaderView @JvmOverloads constructor(
 
     /** 当前阅读位置（字符偏移） */
     fun currentPosition(): Int {
-        if (pages.isEmpty()) return 0
         if (pageMode == 3 && maxScrollY > 0) {
             val ratio = (scrollY / maxScrollY).coerceIn(0f, 1f)
             return (ratio * fullTextLength).toInt()
         }
-        // 翻页模式：估算当前页首字位置
-        val ratio = currentIndex.toFloat() / pages.size
-        return (ratio * fullTextLength).toInt()
+        // 翻页模式：用分页时记录的"每页起始字符偏移"精确映射。
+        // 旧实现按页数比例估算，预算页与实际绘制页错位（网文换行密集时误差极大），
+        // 导致状态栏章节/百分比严重滞后。
+        if (currentIndex < starts.size) return starts[currentIndex]
+        return (currentIndex.toFloat() / pages.size * fullTextLength).toInt()
     }
 
     fun progress(): Float = currentPosition().toFloat() / fullTextLength
@@ -254,10 +258,12 @@ class ReaderView @JvmOverloads constructor(
         val next = scrollY + px
         if (next >= maxScrollY) {
             scrollY = maxScrollY
+            onScrollProgress?.invoke()
             invalidate()
             return true
         }
         scrollY = next
+        onScrollProgress?.invoke()
         invalidate()
         return false
     }

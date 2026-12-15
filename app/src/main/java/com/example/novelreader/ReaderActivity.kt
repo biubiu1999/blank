@@ -144,6 +144,7 @@ class ReaderActivity : AppCompatActivity() {
 
         applyStyle()
         readerView.onPageChanged = { updateIndicator() }
+        readerView.onScrollProgress = { updateIndicator() } // 手动拖动/惯性/自动滚动统一驱动状态栏
         readerView.onTapCenter = { toggleMenu() }
         readerView.onTapEdge = { dir ->
             if (autoRunning) {
@@ -404,9 +405,8 @@ class ReaderActivity : AppCompatActivity() {
                         stopAuto()
                     } else {
                         autoTick++
-                        // 进度 UI 每帧刷新；SQLite 落盘降到 ~0.5s 一次（每帧写库会造成掉帧跳变）
+                        // 进度 UI 由 onScrollProgress 每帧驱动；SQLite 落盘降到 ~0.5s 一次
                         if (autoTick % 30 == 0) saveProgress()
-                        updateIndicator()
                         handler.postDelayed(this, 16)
                     }
                 }
