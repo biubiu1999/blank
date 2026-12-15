@@ -35,14 +35,30 @@ class TxtLoader {
     ) {
         executor.execute {
             try {
-                val raw = File(path).readBytes()
-                val text = decode(raw)
-                    .replace("\r\n", "\n")
-                    .replace("\r", "\n")
-                    .removePrefix("\uFEFF")
-                val chapters = parseChapters(text)
-                val paginated = paginate(text, charsPerLine, linesPerPage)
-                val result = Result(text, chapters, paginated)
+                val f = File(path)
+                val size = f.length()
+                val mtime = f.lastModified()
+
+                // 两级缓存：内存 LRU → 磁盘 → 全量解码。分页始终现算（字号/行距可变，O(n) 本身很快）
+                var entry = BookCache.getMem(path, size, mtime)
+                if (entry == null) {
+                    entry = BookCache.loadDisk(path, size, mtime)
+                    if (entry != null) BookCache.putMem(path, size, mtime, entry)
+                }
+                if (entry == null) {
+                    val raw = f.readBytes()
+                    val text = decode(raw)
+                        .replace("\r\n", "\n")
+                        .replace("\r", "\n")
+                        .removePrefix("\uFEFF")
+                    val chapters = parseChapters(text)
+                    entry = BookCache.Entry(text, chapters)
+                    BookCache.putMem(path, size, mtime, entry)
+                    BookCache.saveDisk(path, size, mtime, text, chapters)
+                }
+
+                val paginated = paginate(entry.text, charsPerLine, linesPerPage)
+                val result = Result(entry.text, entry.chapters, paginated)
                 mainHandler.post { onDone(result) }
             } catch (t: Throwable) {
                 mainHandler.post { onError(t) }
