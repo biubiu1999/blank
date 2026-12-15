@@ -8,7 +8,7 @@ import java.security.MessageDigest
 /**
  * 书籍内容两级缓存：
  * 1. 内存 LRU（默认 2 本）：进程存活期内进出阅读器直接命中，免解码免章节扫描；
- * 2. 磁盘缓存（cache/bookcache/*.cache）：解码后的纯文本 + 章节目录，冷启动
+ * 2. 磁盘缓存（cache/bookcache 目录）：解码后的纯文本 + 章节目录，冷启动
  *    直接读缓存（约 200ms），跳过「读盘 + 编码探测 + 全文正则扫章节」。
  * 失效策略：按文件 size + lastModified 校验（导入副本不可变，正常恒命中）；
  * 删除书时调用 invalidate 同步清理内存与磁盘。
@@ -17,7 +17,7 @@ object BookCache {
     private const val MAX_MEM_BOOKS = 2
 
     /** 超过该字符数的文本不进内存缓存（低端机内存保护），只做磁盘缓存 */
-    private const val MAX_MEM_CHARS = 15_000_000
+    private const val MAX_MEM_CHARS = 15000000
 
     class Entry(val text: String, val chapters: List<Chapter>)
 
@@ -50,18 +50,18 @@ object BookCache {
 
     @Synchronized
     fun invalidate(path: String) {
-        val prefix = "$path|"
+        val prefix = path + "|"
         mem.keys.removeAll { it.startsWith(prefix) }
         diskFile(path).delete()
     }
 
-    private fun stamp(path: String, size: Long, mtime: Long) = "$path|$size|$mtime"
+    private fun stamp(path: String, size: Long, mtime: Long) = path + "|" + size + "|" + mtime
 
     // ---------- 磁盘 ----------
     private fun diskFile(path: String): File {
         val digest = MessageDigest.getInstance("MD5").digest(path.toByteArray())
         val name = digest.joinToString("") { "%02x".format(it) }
-        return File(baseDir, "$name.cache")
+        return File(baseDir, name + ".cache")
     }
 
     /** 读磁盘缓存；size/mtime 不匹配或损坏则删除并返回 null */
