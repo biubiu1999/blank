@@ -239,8 +239,6 @@ object AutoSheet {
         fun dp(v: Float): Int = (v * dens).toInt()
 
         val theme = THEMES.firstOrNull { it.bg == settings.bgColor } ?: THEMES[0]
-        val text = theme.text
-        val sub = faded(text)
 
         fun spacer(h: Float): View = View(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(1, dp(h))
@@ -250,24 +248,24 @@ object AutoSheet {
             text = "自动阅读"
             textSize = 16f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(text)
+            setTextColor(theme.text)
         }
 
         val scrollSwitch = SwitchMaterial(ctx).apply {
             text = "自动滚动模式（关闭则为自动翻页）"
             textSize = 14f
-            setTextColor(text)
-            thumbTintList = ColorStateList.valueOf(text)
-            trackTintList = ColorStateList.valueOf((0x3F shl 24) or (text and 0x00FFFFFF))
+            setTextColor(theme.text)
+            thumbTintList = ColorStateList.valueOf(theme.text)
+            trackTintList = ColorStateList.valueOf((0x3F shl 24) or (theme.text and 0x00FFFFFF))
         }
 
-        val intervalValue = TextView(ctx).apply { textSize = 13f; setTextColor(sub) }
+        val intervalValue = TextView(ctx).apply { textSize = 13f; setTextColor(faded(theme.text)) }
         val intervalSeek = SeekBar(ctx).apply { max = 27; progress = (settings.autoInterval / 1000).toInt() - 3 }
-        val speedValue = TextView(ctx).apply { textSize = 13f; setTextColor(sub) }
+        val speedValue = TextView(ctx).apply { textSize = 13f; setTextColor(faded(theme.text)) }
         val speedSeek = SeekBar(ctx).apply { max = 27; progress = ((settings.scrollSpeed - 0.3f) * 10).toInt() }
 
-        fun label(text: String): TextView = TextView(ctx).apply {
-            this.text = text; textSize = 13f; setTextColor(sub)
+        fun label(txt: String): TextView = TextView(ctx).apply {
+            this.text = txt; textSize = 13f; setTextColor(faded(theme.text))
         }
 
         fun labelRow(l: TextView, v: TextView): LinearLayout = LinearLayout(ctx).apply {
@@ -283,7 +281,7 @@ object AutoSheet {
             setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
             setTextColor(theme.bg)
-            background = pillBg(text, 0, 0f, 14f, dens)
+            background = pillBg(theme.text, 0, 0f, 14f, dens)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(46f),
             ).apply { topMargin = dp(24f) }
@@ -305,8 +303,8 @@ object AutoSheet {
         })
         speedValue.text = "%.1fx".format(settings.scrollSpeed)
         listOf(intervalSeek, speedSeek).forEach {
-            it.progressTintList = ColorStateList.valueOf(text)
-            it.thumbTintList = ColorStateList.valueOf(text)
+            it.progressTintList = ColorStateList.valueOf(theme.text)
+            it.thumbTintList = ColorStateList.valueOf(theme.text)
         }
 
         startBtn.setOnClickListener {
