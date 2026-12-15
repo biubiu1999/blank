@@ -17,6 +17,8 @@ import com.google.android.material.switchmaterial.SwitchMaterial
  * 阅读设置 / 自动阅读弹层。
  * 视觉规范：面板背景与文字色跟随当前阅读主题（夜间自动变深），
  * 顶部圆角卡片、主题选择为圆形色块、翻页方式为胶囊 chips、主按钮为填充胶囊。
+ * 注意：Kotlin 局部函数/lambda 只能引用在它之前声明的变量，控件与刷新函数
+ * 必须遵循「先声明容器 → 再定义刷新 → 再填充内容 → 最后组装」的顺序。
  */
 
 /** 顶部圆角面板背景 */
@@ -58,7 +60,11 @@ object SettingsSheet {
         val chips = ArrayList<TextView>()
         val dots = ArrayList<Pair<View, Settings.Theme>>()
 
-        // —— 先创建全部控件，再定义刷新函数（Kotlin 局部函数只能引用已声明变量）——
+        // 1) 容器与静态控件
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22f), dp(20f), dp(22f), dp(28f))
+        }
         val title = TextView(ctx).apply {
             text = "排版设置"
             textSize = 16f
@@ -82,58 +88,17 @@ object SettingsSheet {
             layoutParams = LinearLayout.LayoutParams(1, dp(h))
         }
 
-        // 字号
         val sizeValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
         val sizeSeek = SeekBar(ctx).apply { max = 28; progress = settings.fontSize.toInt() - 12 }
-        // 行距
         val lineValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
         val lineSeek = SeekBar(ctx).apply { max = 16; progress = ((settings.lineHeight - 1.2f) * 10).toInt() }
-        // 主题色块
+
         val dotsRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        THEMES.forEach { t ->
-            val dot = View(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(34f), dp(34f)).apply {
-                    setMargins(dp(9f), 0, dp(9f), 0)
-                }
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(t.bg)
-                    setStroke(dp(2f), 0x33888888)
-                }
-                setOnClickListener {
-                    settings.bgColor = t.bg
-                    settings.textColor = t.text
-                    theme = THEMES.firstOrNull { it.bg == t.bg } ?: t
-                    onStyleChanged()
-                    refreshAll()
-                }
-            }
-            dots.add(dot to t)
-            dotsRow.addView(dot)
-        }
-        // 翻页方式 chips
         val chipsRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("仿真", "覆盖", "无动画", "滚动").forEachIndexed { i, label ->
-            val chip = TextView(ctx).apply {
-                text = label
-                textSize = 13f
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(0, dp(34f), 1f).apply {
-                    setMargins(dp(4f), 0, dp(4f), 0)
-                }
-                setOnClickListener {
-                    settings.pageMode = i
-                    onStyleChanged()
-                    refreshAll()
-                }
-            }
-            chips.add(chip)
-            chipsRow.addView(chip)
-        }
-        // 自动阅读入口（描边按钮）
+
         val sheet = BottomSheetDialog(ctx)
         val outlineBtn = TextView(ctx).apply {
             text = "自动阅读设置"
@@ -148,6 +113,7 @@ object SettingsSheet {
             }
         }
 
+        // 2) 刷新函数（引用以上全部已声明控件）
         fun styleChip(tv: TextView, selected: Boolean) {
             tv.background = if (selected) {
                 pillBg(theme.text, 0, 0f, 16f, dens)
@@ -176,7 +142,49 @@ object SettingsSheet {
             (outlineBtn.background as GradientDrawable).setStroke(dp(1f), faded(theme.text))
         }
 
-        // 事件绑定
+        // 3) 填充主题色块（点击 lambda 引用 refreshAll，此时已声明）
+        THEMES.forEach { t ->
+            val dot = View(ctx).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(34f), dp(34f)).apply {
+                    setMargins(dp(9f), 0, dp(9f), 0)
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(t.bg)
+                    setStroke(dp(2f), 0x33888888)
+                }
+                setOnClickListener {
+                    settings.bgColor = t.bg
+                    settings.textColor = t.text
+                    theme = THEMES.firstOrNull { it.bg == t.bg } ?: t
+                    onStyleChanged()
+                    refreshAll()
+                }
+            }
+            dots.add(dot to t)
+            dotsRow.addView(dot)
+        }
+
+        // 4) 填充翻页方式 chips
+        listOf("仿真", "覆盖", "无动画", "滚动").forEachIndexed { i, label ->
+            val chip = TextView(ctx).apply {
+                text = label
+                textSize = 13f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, dp(34f), 1f).apply {
+                    setMargins(dp(4f), 0, dp(4f), 0)
+                }
+                setOnClickListener {
+                    settings.pageMode = i
+                    onStyleChanged()
+                    refreshAll()
+                }
+            }
+            chips.add(chip)
+            chipsRow.addView(chip)
+        }
+
+        // 5) 滑条事件
         sizeSeek.setOnSeekBarChangeListener(simpleSeek { p ->
             settings.fontSize = (p + 12).toFloat()
             sizeValue.text = "${p + 12}sp"
@@ -192,7 +200,8 @@ object SettingsSheet {
         seekViews.add(sizeSeek)
         seekViews.add(lineSeek)
 
-        // —— 按布局顺序组装 ——
+        // 6) 初始着色后组装
+        refreshAll()
         panel.addView(title, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
         ).apply { bottomMargin = dp(6f) })
@@ -212,7 +221,6 @@ object SettingsSheet {
         panel.addView(chipsRow)
         panel.addView(outlineBtn)
 
-        refreshAll()
         sheet.apply {
             setContentView(panel)
             show()
@@ -255,21 +263,8 @@ object AutoSheet {
 
         val intervalValue = TextView(ctx).apply { textSize = 13f; setTextColor(sub) }
         val intervalSeek = SeekBar(ctx).apply { max = 27; progress = (settings.autoInterval / 1000).toInt() - 3 }
-        intervalSeek.setOnSeekBarChangeListener(simpleSeek { p ->
-            intervalValue.text = "${p + 3} 秒 / 页"
-        })
-        intervalValue.text = "${(settings.autoInterval / 1000).toInt()} 秒 / 页"
-
         val speedValue = TextView(ctx).apply { textSize = 13f; setTextColor(sub) }
         val speedSeek = SeekBar(ctx).apply { max = 27; progress = ((settings.scrollSpeed - 0.3f) * 10).toInt() }
-        speedSeek.setOnSeekBarChangeListener(simpleSeek { p ->
-            speedValue.text = "%.1fx".format(0.3f + p / 10f)
-        })
-        speedValue.text = "%.1fx".format(settings.scrollSpeed)
-        listOf(intervalSeek, speedSeek).forEach {
-            it.progressTintList = ColorStateList.valueOf(text)
-            it.thumbTintList = ColorStateList.valueOf(text)
-        }
 
         fun label(text: String): TextView = TextView(ctx).apply {
             this.text = text; textSize = 13f; setTextColor(sub)
@@ -299,6 +294,19 @@ object AutoSheet {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22f), dp(20f), dp(22f), dp(28f))
             background = panelBg(theme.bg, dens)
+        }
+
+        intervalSeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            intervalValue.text = "${p + 3} 秒 / 页"
+        })
+        intervalValue.text = "${(settings.autoInterval / 1000).toInt()} 秒 / 页"
+        speedSeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            speedValue.text = "%.1fx".format(0.3f + p / 10f)
+        })
+        speedValue.text = "%.1fx".format(settings.scrollSpeed)
+        listOf(intervalSeek, speedSeek).forEach {
+            it.progressTintList = ColorStateList.valueOf(text)
+            it.thumbTintList = ColorStateList.valueOf(text)
         }
 
         startBtn.setOnClickListener {
