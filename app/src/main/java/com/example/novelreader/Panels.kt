@@ -104,6 +104,9 @@ object SettingsSheet {
             text = "自动阅读设置"
             textSize = 14f
             gravity = Gravity.CENTER
+            // 必须先有初始背景：refreshAll 里会对 background 做 GradientDrawable 转换，
+            // 缺失会导致点开设置面板时 ClassCastException 闪退
+            background = pillBg(0x00000000, 0, 0f, 14f, dens)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(44f),
             ).apply { topMargin = dp(22f) }
@@ -148,13 +151,13 @@ object SettingsSheet {
             }
             chips.forEachIndexed { i, tv -> styleChip(tv, settings.pageMode == i) }
             dots.forEach { (v, t) ->
-                (v.background as GradientDrawable).setStroke(
+                (v.background as? GradientDrawable)?.setStroke(
                     dp(2f),
                     if (t.bg == settings.bgColor) theme.text else 0x33888888,
                 )
             }
             outlineBtn.setTextColor(theme.text)
-            (outlineBtn.background as GradientDrawable).setStroke(dp(1f), faded(theme.text))
+            (outlineBtn.background as? GradientDrawable)?.setStroke(dp(1f), faded(theme.text))
         }
 
         // 3) 填充主题色块（点击 lambda 引用 refreshAll，此时已声明）
