@@ -1,6 +1,6 @@
 # 空白（blank）· 离线小说阅读 App · 项目交接文档
 
-> 最后更新：2026-12-15　|　当前版本：**v1.6**（versionCode 7，已签名）　|　项目状态：**功能完整，已多轮真机反馈迭代**
+> 最后更新：2026-12-18　|　当前版本：**v2.0**（versionCode 11，已签名）　|　项目状态：**功能完整，已多轮真机反馈迭代**
 
 ---
 
@@ -89,6 +89,13 @@ app/src/main/
 ### 5.6 编码探测（`TxtLoader.decode`）
 
 BOM（UTF-8/UTF-16LE）→ `CharsetDecoder` REPORT 严格解 UTF-8 → 回退 GB18030 → 替换兜底。**红线：`String(bytes, UTF_8)` 从不抛异常**（静默替换 U+FFFD），不能用它判编码。
+
+### 5.7 系统栏 inset + 双档亮度（v2.0）
+
+- **targetSdk 35 在 Android 15 上强制边到边**，`statusBarColor` 失效，不处理 inset 时顶部栏/正文会和时间、电量图标叠在一起。两个 Activity 都 `WindowCompat.setDecorFitsSystemWindows(window, false)` + `setOnApplyWindowInsetsListener` 给内容根视图加 `systemBars() or displayCutout()` 的四边 padding（阅读页还要给 `drawerPane` 加，抽屉顶部才不被状态栏压住）。分页预算用 `readerView.height`，自动跟着 padding 走，不要另行硬编码。
+- 书架页为让 inset 生效，`activity_main.xml` 外层套了一个 FrameLayout(`@id/root`)，**CoordinatorLayout 不认 padding**。
+- 亮度用 `window.attributes.screenBrightness`（-1 跟随系统 / 0.1~1.0），`Settings.dayBrightness`、`nightBrightness` 分开存，`Settings.isNight`（按背景色亮度 0.45 判定）自动选档。**BottomSheet 是独立窗口，亮度要单独设**（`applySheetBrightness`）。
+- 两个 Activity 都加了 `FLAG_KEEP_SCREEN_ON`，阅读/导入期间不自动息屏。
 
 ---
 
@@ -182,6 +189,10 @@ b55ae0a  Rename APK artifact to blank.apk / fb23b75 versioning
 | v1.4 | 12-15 | 两级书籍缓存（修重复加载慢）；踩 Kotlin 嵌套注释坑 |
 | v1.5 | 12-15 | 修滚动模式空白（预断行数组重构）、修 px 字体 bug、默认 22sp |
 | v1.6 | 12-15 | 边距 16dp→10dp、OverScroller 惯性滚动（修滑动跳变）、DB 写降频 |
+| v1.7 | 12-15 | 滚动模式目录/书签跳转生效（行起始 offset + scrollToChar） |
+| v1.8 | 12-15 | 页→字符精确映射（paginated.starts）、状态栏随拖动/惯性/自动滚动刷新 |
+| v1.9 | 12-15 | 翻页↔滚动模式位置互相换算、抬手即落盘进度 |
+| v2.0 | 12-18 | **日间/夜间双档亮度滑条**（窗口亮度，无需权限）、**FLAG_KEEP_SCREEN_ON 不息屏**、**手动吃 systemBars/挖孔 inset**（修 Android 15 边到边导致顶部栏压住时间电量） |
 
 ---
 
