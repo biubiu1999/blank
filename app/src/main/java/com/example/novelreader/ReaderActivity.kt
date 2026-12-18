@@ -34,6 +34,8 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var pageIndicator: TextView
     private lateinit var autoStatus: TextView
     private lateinit var barActions: List<TextView>
+    /** 极暗遮罩：硬件背光压不下去时靠它继续变暗 */
+    private lateinit var dimOverlay: View
 
     // 底部状态栏（常驻）
     private lateinit var statusChapter: TextView
@@ -126,6 +128,7 @@ class ReaderActivity : AppCompatActivity() {
         statusProgress = findViewById(R.id.statusProgress)
         tabCatalog = findViewById(R.id.tabCatalog)
         tabBookmark = findViewById(R.id.tabBookmark)
+        dimOverlay = findViewById(R.id.dimOverlay)
         titleText.text = bookName
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
@@ -223,17 +226,19 @@ class ReaderActivity : AppCompatActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = !night
         controller.isAppearanceLightNavigationBars = !night
-        // 日间/夜间各用各的亮度（夜间默认 0.35，不再刺眼）
+        // 日间/夜间各用各的亮度（夜间默认 25 档，可再往下调）
         applyBrightness()
         // 模式切换时 ReaderView 内部已换算位置，这里同步落盘（fullText 未加载时 saveProgress 会自行早退）
         saveProgress()
     }
 
-    /** 应用当前主题对应的窗口亮度：-1 = 跟随系统，0.1~1.0 = 应用内亮度 */
+    /** 应用当前主题对应的亮度：背光 5%~100%（0 档跟随系统）+ 低档位的极暗遮罩 */
     private fun applyBrightness() {
+        val pct = settings.brightnessPct()
         val lp = window.attributes
-        lp.screenBrightness = settings.brightness()
+        lp.screenBrightness = settings.windowBrightness(pct)
         window.attributes = lp
+        dimOverlay.alpha = settings.dimAlpha(pct)
     }
 
     /** 找到与当前设置最接近的主题（自定义色以夜间开关判定） */

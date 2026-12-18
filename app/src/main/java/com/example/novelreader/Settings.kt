@@ -39,24 +39,35 @@ class Settings(context: Context) {
         set(value) = sp.edit().putFloat("scroll_speed", value).apply()
 
     /**
-     * 日间亮度：-1 = 跟随系统亮度，0.1~1.0 = 应用内窗口亮度。
+     * 亮度档位：0 = 跟随系统，1~100 = 应用内亮度（1 最暗）。
      * 只作用于本应用的窗口，不改系统设置、不需要任何权限。
      */
-    var dayBrightness: Float
-        get() = sp.getFloat("day_brightness", -1f)
-        set(value) = sp.edit().putFloat("day_brightness", value).apply()
+    var dayBrightnessPct: Int
+        get() = sp.getInt("day_brightness_pct", 0)
+        set(value) = sp.edit().putInt("day_brightness_pct", value.coerceIn(0, 100)).apply()
 
-    /** 夜间亮度：默认 0.35，解决夜间主题仍然刺眼的问题 */
-    var nightBrightness: Float
-        get() = sp.getFloat("night_brightness", 0.35f)
-        set(value) = sp.edit().putFloat("night_brightness", value).apply()
+    /** 夜间亮度档位：默认 25（旧版固定 35 仍偏亮），可一路调到 1 */
+    var nightBrightnessPct: Int
+        get() = sp.getInt("night_brightness_pct", 25)
+        set(value) = sp.edit().putInt("night_brightness_pct", value.coerceIn(0, 100)).apply()
 
     /** 当前主题是否属于暗色（暗棕 / 夜间），决定用哪套亮度与状态栏图标颜色 */
     val isNight: Boolean
         get() = luminance(bgColor) < 0.45f
 
-    /** 当前生效的窗口亮度：-1 表示跟随系统 */
-    fun brightness(): Float = if (isNight) nightBrightness else dayBrightness
+    /** 当前生效的亮度档位（0 = 跟随系统） */
+    fun brightnessPct(): Int = if (isNight) nightBrightnessPct else dayBrightnessPct
+
+    /** 窗口背光：0 档跟随系统（-1），1~100 档映射到 5%~100% */
+    fun windowBrightness(pct: Int): Float =
+        if (pct <= 0) -1f else 0.05f + 0.95f * (pct - 1) / 99f
+
+    /**
+     * 额外变暗遮罩：30 档以下逐级叠加，最低档叠加 60% 黑。
+     * 部分机型把窗口亮度钳在系统下限（压不到 5%），这层遮罩保证「调到最低是真的黑」。
+     */
+    fun dimAlpha(pct: Int): Float =
+        if (pct in 1..30) (30 - pct) / 29f * 0.6f else 0f
 
     companion object {
         // 7 套背景：名称 + 背景色 + 文字色（含夜间）

@@ -42,15 +42,8 @@ private fun pillBg(fill: Int, stroke: Int, strokeW: Float, radiusDp: Float, dens
 /** 文字色 60% 透明版（次级文字） */
 private fun faded(color: Int): Int = (0x99 shl 24) or (color and 0x00FFFFFF)
 
-/** 亮度滑块：0 = 跟随系统，1..100 = 10%..100% */
-private fun progressToBrightness(p: Int): Float =
-    if (p <= 0) -1f else 0.1f + (p - 1) * 0.9f / 99f
-
-private fun brightnessToProgress(v: Float): Int =
-    if (v < 0f) 0 else (1f + (v - 0.1f) / 0.9f * 99f).toInt().coerceIn(1, 100)
-
-private fun brightnessLabel(v: Float): String =
-    if (v < 0f) "跟随系统" else "${(v * 100).toInt()}%"
+/** 亮度档位：0 = 跟随系统，1~100 = 应用内亮度（1 最暗） */
+private fun pctLabel(p: Int): String = if (p <= 0) "跟随系统" else "$p%"
 
 object SettingsSheet {
     fun show(
@@ -104,9 +97,9 @@ object SettingsSheet {
         val lineValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
         val lineSeek = SeekBar(ctx).apply { max = 16; progress = ((settings.lineHeight - 1.2f) * 10).toInt() }
         val dayValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
-        val daySeek = SeekBar(ctx).apply { max = 100; progress = brightnessToProgress(settings.dayBrightness) }
+        val daySeek = SeekBar(ctx).apply { max = 100; progress = settings.dayBrightnessPct.coerceIn(0, 100) }
         val nightValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
-        val nightSeek = SeekBar(ctx).apply { max = 100; progress = brightnessToProgress(settings.nightBrightness) }
+        val nightSeek = SeekBar(ctx).apply { max = 100; progress = settings.nightBrightnessPct.coerceIn(0, 100) }
 
         val dotsRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -120,7 +113,7 @@ object SettingsSheet {
         fun applySheetBrightness() {
             val w = sheet.window ?: return
             val lp = w.attributes
-            lp.screenBrightness = settings.brightness()
+            lp.screenBrightness = settings.windowBrightness(settings.brightnessPct())
             w.attributes = lp
         }
 
@@ -240,23 +233,21 @@ object SettingsSheet {
             onLayoutChanged()
         })
         lineValue.text = "%.1fx".format(settings.lineHeight)
-        // 日间 / 夜间亮度：分开存，切主题自动换用对应那套
+        // 日间 / 夜间亮度：分开存，切主题自动换用对应那套；最左为跟随系统，1 最暗
         daySeek.setOnSeekBarChangeListener(simpleSeek { p ->
-            val v = progressToBrightness(p)
-            settings.dayBrightness = v
-            dayValue.text = brightnessLabel(v)
+            settings.dayBrightnessPct = p
+            dayValue.text = pctLabel(p)
             applySheetBrightness()
             onBrightnessChanged()
         })
-        dayValue.text = brightnessLabel(settings.dayBrightness)
+        dayValue.text = pctLabel(settings.dayBrightnessPct)
         nightSeek.setOnSeekBarChangeListener(simpleSeek { p ->
-            val v = progressToBrightness(p)
-            settings.nightBrightness = v
-            nightValue.text = brightnessLabel(v)
+            settings.nightBrightnessPct = p
+            nightValue.text = pctLabel(p)
             applySheetBrightness()
             onBrightnessChanged()
         })
-        nightValue.text = brightnessLabel(settings.nightBrightness)
+        nightValue.text = pctLabel(settings.nightBrightnessPct)
         seekViews.add(sizeSeek)
         seekViews.add(lineSeek)
         seekViews.add(daySeek)
@@ -274,7 +265,7 @@ object SettingsSheet {
         panel.addView(labelRow("行距", lineValue))
         panel.addView(lineSeek)
         panel.addView(spacer(16f))
-        panel.addView(sectionLabel("屏幕亮度（日间 / 夜间分开保存）"))
+        panel.addView(sectionLabel("屏幕亮度（最左跟随系统，1 最暗）"))
         panel.addView(spacer(8f))
         panel.addView(labelRow("日间亮度", dayValue))
         panel.addView(daySeek)

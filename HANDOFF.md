@@ -94,7 +94,7 @@ BOM（UTF-8/UTF-16LE）→ `CharsetDecoder` REPORT 严格解 UTF-8 → 回退 GB
 
 - **targetSdk 35 在 Android 15 上强制边到边**，`statusBarColor` 失效，不处理 inset 时顶部栏/正文会和时间、电量图标叠在一起。两个 Activity 都 `WindowCompat.setDecorFitsSystemWindows(window, false)` + `setOnApplyWindowInsetsListener` 给内容根视图加 `systemBars() or displayCutout()` 的四边 padding（阅读页还要给 `drawerPane` 加，抽屉顶部才不被状态栏压住）。分页预算用 `readerView.height`，自动跟着 padding 走，不要另行硬编码。
 - 书架页为让 inset 生效，`activity_main.xml` 外层套了一个 FrameLayout(`@id/root`)，**CoordinatorLayout 不认 padding**。
-- 亮度用 `window.attributes.screenBrightness`（-1 跟随系统 / 0.1~1.0），`Settings.dayBrightness`、`nightBrightness` 分开存，`Settings.isNight`（按背景色亮度 0.45 判定）自动选档。**BottomSheet 是独立窗口，亮度要单独设**（`applySheetBrightness`）。
+- 亮度用 `window.attributes.screenBrightness`（0 档跟随系统 / 1~100 档映射 5%~100%）+ **极暗遮罩**（`@id/dimOverlay`，30 档以下叠加，最低 60% 黑），`Settings.dayBrightnessPct`、`nightBrightnessPct` 分开存，`Settings.isNight`（按背景色亮度 0.45 判定）自动选档。**部分机型会把窗口亮度钳在系统下限，所以「够黑」靠遮罩而不是背光**。**BottomSheet 是独立窗口，亮度要单独设**（`applySheetBrightness`），且遮罩不影响弹层。
 - 两个 Activity 都加了 `FLAG_KEEP_SCREEN_ON`，阅读/导入期间不自动息屏。
 
 ---
@@ -193,6 +193,7 @@ b55ae0a  Rename APK artifact to blank.apk / fb23b75 versioning
 | v1.8 | 12-15 | 页→字符精确映射（paginated.starts）、状态栏随拖动/惯性/自动滚动刷新 |
 | v1.9 | 12-15 | 翻页↔滚动模式位置互相换算、抬手即落盘进度 |
 | v2.0 | 12-18 | **日间/夜间双档亮度滑条**（窗口亮度，无需权限）、**FLAG_KEEP_SCREEN_ON 不息屏**、**手动吃 systemBars/挖孔 inset**（修 Android 15 边到边导致顶部栏压住时间电量） |
+| v2.1 | 12-18 | 亮度档位重做：0 档跟随系统 / 1~100 档（1 最暗）+ 30 档以下叠加极暗遮罩（最低 60% 黑），夜间默认 25 |
 
 ---
 

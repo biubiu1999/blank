@@ -78,11 +78,11 @@ class MainActivity : AppCompatActivity() {
         controller.isAppearanceLightNavigationBars = false
     }
 
-    /** 与阅读页一致的日间/夜间亮度 */
+    /** 与阅读页一致的亮度档位（书架是浅色界面，不叠加极暗遮罩） */
     private fun applyBrightness() {
         if (!::settings.isInitialized) return
         val lp = window.attributes
-        lp.screenBrightness = settings.brightness()
+        lp.screenBrightness = settings.windowBrightness(settings.brightnessPct())
         window.attributes = lp
     }
 
