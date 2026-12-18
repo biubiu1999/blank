@@ -40,8 +40,9 @@ class ReaderView @JvmOverloads constructor(
     // 绘制
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT }
     private val density = resources.displayMetrics.density
-    private val paddingH = 30f * density // 左右各 10dp，紧凑排版
-    private val paddingV = 40f * density
+    private val paddingH = 30f * density // 左右各 30px→10dp 紧凑排版
+    private val paddingTop = 20f * density // 顶部留白（原 40dp 的一半，屏幕上不再空一大块）
+    private val paddingBottom = 40f * density
 
     /** 惯性滚动器：fling 松手后自然减速，替代旧的"整段位移突跳" */
     private val scroller = OverScroller(context)
@@ -293,14 +294,14 @@ class ReaderView @JvmOverloads constructor(
     /** 内容区左右内边距（供分页预算与绘制保持一致） */
     fun contentHPadding(): Float = paddingH
 
-    /** 内容区上下内边距 */
-    fun contentVPadding(): Float = paddingV
+    /** 内容区上下内边距合计（上 20dp + 下 40dp），供分页预算与绘制保持一致 */
+    fun contentVPadding(): Float = paddingTop + paddingBottom
 
     private fun recalcMaxScroll() {
-        val visibleH = (height - paddingV * 2 - bottomInset).coerceAtLeast(1f)
+        val visibleH = (height - paddingTop - paddingBottom - bottomInset).coerceAtLeast(1f)
         maxScrollY = if (lines.isNotEmpty()) {
             // 精确：滚动总高 = 全部行高 + 上下边距；可视区之外即为可滚动量
-            val total = lines.size * fontSizePx * lineHeight + paddingV * 2 + bottomInset
+            val total = lines.size * fontSizePx * lineHeight + paddingTop + paddingBottom + bottomInset
             (total - height).coerceAtLeast(0f)
         } else {
             // 行数据未就绪时退回按页估算
@@ -380,8 +381,8 @@ class ReaderView @JvmOverloads constructor(
     private fun drawPageText(canvas: Canvas, page: String) {
         val lineH = fontSizePx * lineHeight
         val availW = width - paddingH * 2
-        val maxLines = ((height - paddingV * 2 - bottomInset) / lineH).toInt().coerceAtLeast(1)
-        var y = paddingV + fontSizePx
+        val maxLines = ((height - paddingTop - paddingBottom - bottomInset) / lineH).toInt().coerceAtLeast(1)
+        var y = paddingTop + fontSizePx
 
         var lineBuf = StringBuilder()
         var lineWidth = 0f
@@ -416,20 +417,19 @@ class ReaderView @JvmOverloads constructor(
     /**
      * 滚动模式：基于预断行数组绘制可视窗口。
      * 修复：旧实现 y 用全局行号累加，滚得越多文字被画到屏幕外越远（大面积空白），
-     * 且每帧从第一行扫描全文，越滚越卡。现在只绘制 [first, first+visible) 的行，
-     * 屏幕坐标 = paddingV + (行号 - 首行) * 行高 - 首行露出部分。
+     * 且每帧从第一行扫描全文，越滚越卡。现在只绘制屏幕内的行。
+     * v2.2：绘制窗口按「行是否还与屏幕相交」计算，顶部留白也算可见区域——
+     * 旧实现从 floor(scrollY/行高) 开始画，行越过留白还没滚出屏幕就被丢掉，
+     * 看起来是「到最后一行突然跳一下消失」。现在会一直画到被屏幕上沿裁掉一半。
      */
     private fun drawScrollMode(canvas: Canvas) {
         if (lines.isEmpty()) return
         val lineH = fontSizePx * lineHeight
-        val contentH = height - paddingV * 2 - bottomInset
-        val first = (scrollY / lineH).toInt().coerceIn(0, lines.size - 1)
-        val frac = scrollY - first * lineH // 首行在屏幕顶部以上露出的部分
-        val visible = (contentH / lineH).toInt() + 2
-        val last = (first + visible).coerceAtMost(lines.size)
+        val first = ((scrollY - paddingTop) / lineH).toInt().coerceIn(0, lines.size - 1)
+        val last = (((scrollY - paddingTop + height) / lineH).toInt() + 1).coerceAtMost(lines.size)
 
         for (k in first until last) {
-            val y = paddingV + (k - first) * lineH - frac
+            val y = paddingTop + k * lineH - scrollY
             canvas.drawText(lines[k], paddingH, y + fontSizePx, textPaint)
         }
     }

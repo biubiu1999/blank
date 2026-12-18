@@ -254,7 +254,7 @@ class ReaderActivity : AppCompatActivity() {
             val dens = resources.displayMetrics.density
             val fontSizePx = settings.fontSize * dens
             val availW = readerView.width - readerView.contentHPadding() * 2
-            val availH = readerView.height - readerView.contentVPadding() * 2 - readerView.bottomInset
+            val availH = readerView.height - readerView.contentVPadding() - readerView.bottomInset
             val charsPerLine = (availW / fontSizePx).toInt().coerceIn(8, 60)
             val linesPerPage = (availH / (fontSizePx * settings.lineHeight)).toInt().coerceIn(5, 80)
             loader.load(bookPath, charsPerLine, linesPerPage, availW, fontSizePx,
@@ -292,7 +292,7 @@ class ReaderActivity : AppCompatActivity() {
         val dens = resources.displayMetrics.density
         val fontSizePx = settings.fontSize * dens
         val availW = readerView.width - readerView.contentHPadding() * 2
-        val availH = readerView.height - readerView.contentVPadding() * 2 - readerView.bottomInset
+        val availH = readerView.height - readerView.contentVPadding() - readerView.bottomInset
         val charsPerLine = (availW / fontSizePx).toInt().coerceIn(8, 60)
         val linesPerPage = (availH / (fontSizePx * settings.lineHeight)).toInt().coerceIn(5, 80)
         val oldPos = readerView.currentPosition()

@@ -72,7 +72,9 @@ app/src/main/
 
 ### 5.2 滚动模式 —— 预断行数组（v1.5 重写，勿回退）
 
-旧实现 y 坐标用全局行号累加，滚得越深文字画到屏幕外越远（大面积空白），且每帧全文扫描越滚越卡。现方案：`TxtLoader.buildLines`（O(n)）预断行 → `ReaderView.setLines` → `drawScrollMode` 只画 `[first, first+visible)` 行；`maxScrollY` 按真实行数精确计算。**滚动模式绘制必须基于 lines 数组，不要恢复现场断行**。
+旧实现 y 坐标用全局行号累加，滚得越深文字画到屏幕外越远（大面积空白），且每帧全文扫描越滚越卡。现方案：`TxtLoader.buildLines`（O(n)）预断行 → `ReaderView.setLines` → `drawScrollMode` 只画 `[first, last)` 行；`maxScrollY` 按真实行数精确计算。**滚动模式绘制必须基于 lines 数组，不要恢复现场断行**。
+
+**v2.2 修正**：绘制窗口必须按「行与屏幕相交」算 —— `first = (scrollY - paddingTop)/lineH`，不能用 `scrollY/lineH`。否则行滚到留白里还没出屏幕就被丢掉，看起来是"顶部行跳一下消失"。上下留白已拆成 `paddingTop`(20dp)/`paddingBottom`(40dp)，`contentVPadding()` 返回两者之和，`ReaderActivity` 的分页预算只减一次。
 
 ### 5.3 两级缓存（`BookCache`，v1.4）
 
@@ -194,6 +196,7 @@ b55ae0a  Rename APK artifact to blank.apk / fb23b75 versioning
 | v1.9 | 12-15 | 翻页↔滚动模式位置互相换算、抬手即落盘进度 |
 | v2.0 | 12-18 | **日间/夜间双档亮度滑条**（窗口亮度，无需权限）、**FLAG_KEEP_SCREEN_ON 不息屏**、**手动吃 systemBars/挖孔 inset**（修 Android 15 边到边导致顶部栏压住时间电量） |
 | v2.1 | 12-18 | 亮度档位重做：0 档跟随系统 / 1~100 档（1 最暗）+ 30 档以下叠加极暗遮罩（最低 60% 黑），夜间默认 25 |
+| v2.2 | 12-18 | 滚动模式绘制窗口按「行与屏幕相交」算（修顶部行跳一下消失，现在滑出屏幕才被裁掉）、顶部留白 40dp→20dp（`paddingTop`/`paddingBottom` 拆分） |
 
 ---
 
