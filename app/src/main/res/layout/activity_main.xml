@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.coordinatorlayout.widget.CoordinatorLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 外层 FrameLayout 负责吃状态栏/导航栏 inset（CoordinatorLayout 不认 padding），
+     底色取主题蓝，状态栏区域自然延续顶部栏的颜色，不会与标题文字交叉 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/primary">
+
+<androidx.coordinatorlayout.widget.CoordinatorLayout
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#FFFAF9F6">
@@ -56,3 +63,4 @@
         app:tint="@color/white"
         android:contentDescription="@string/import_book" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
+</FrameLayout>

@@ -6,11 +6,15 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.WindowManager
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -67,6 +71,12 @@ class ReaderActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_reader)
 
+        // 边到边绘制 + 手动吃状态栏/挖孔/导航栏 inset：Android 15 起系统强制边到边，
+        // 不处理 inset 的话顶部栏会和时间、电量图标叠在一起
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // 阅读期间不自动息屏
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
         bookId = intent.getLongExtra("book_id", 0)
         bookName = intent.getStringExtra("book_name") ?: "未命名"
         bookPath = intent.getStringExtra("book_path") ?: ""
@@ -78,8 +88,25 @@ class ReaderActivity : AppCompatActivity() {
         loader = TxtLoader()
 
         bindViews()
+        setupInsets()
         setupReader()
         loadBook()
+    }
+
+    /** 顶部让出状态栏/挖孔，底部让出导航栏：正文和菜单都不会再和系统信息交叉 */
+    private fun setupInsets() {
+        val type = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        val root = findViewById<View>(R.id.root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(type)
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            insets
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(drawerPane) { v, insets ->
+            val b = insets.getInsets(type)
+            v.setPadding(v.paddingLeft, b.top, v.paddingRight, b.bottom)
+            insets
+        }
     }
 
     private fun bindViews() {
@@ -189,12 +216,24 @@ class ReaderActivity : AppCompatActivity() {
         refreshDrawer()
 
         // 夜间按钮文字随状态切换
-        val isNight = settings.bgColor == 0xFF1C1C1E.toInt()
-        findViewById<TextView>(R.id.btnNight).text = if (isNight) "日间模式" else "夜间模式"
-        // 夜间主题下沉状态栏颜色
+        val night = settings.isNight
+        findViewById<TextView>(R.id.btnNight).text = if (night) "日间模式" else "夜间模式"
+        // 状态栏 / 导航栏：背景随主题，图标明暗跟着主题走（暗色用浅色图标）
         window.statusBarColor = theme.bg
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !night
+        controller.isAppearanceLightNavigationBars = !night
+        // 日间/夜间各用各的亮度（夜间默认 0.35，不再刺眼）
+        applyBrightness()
         // 模式切换时 ReaderView 内部已换算位置，这里同步落盘（fullText 未加载时 saveProgress 会自行早退）
         saveProgress()
+    }
+
+    /** 应用当前主题对应的窗口亮度：-1 = 跟随系统，0.1~1.0 = 应用内亮度 */
+    private fun applyBrightness() {
+        val lp = window.attributes
+        lp.screenBrightness = settings.brightness()
+        window.attributes = lp
     }
 
     /** 找到与当前设置最接近的主题（自定义色以夜间开关判定） */
@@ -294,7 +333,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun toggleNight() {
-        val isNight = settings.bgColor == 0xFF1C1C1E.toInt()
+        val isNight = settings.isNight
         if (isNight) {
             settings.bgColor = THEMES[0].bg
             settings.textColor = THEMES[0].text
@@ -379,6 +418,7 @@ class ReaderActivity : AppCompatActivity() {
         SettingsSheet.show(this, settings,
             onStyleChanged = { applyStyle() },
             onLayoutChanged = { applyStyle(); repaginate() },
+            onBrightnessChanged = { applyBrightness() },
             onAutoOpen = { openAutoSheet() },
         )
     }
@@ -447,6 +487,12 @@ class ReaderActivity : AppCompatActivity() {
         val pos = readerView.currentPosition()
         val progress = (pos.toFloat() / fullText.length).coerceIn(0f, 1f)
         db.updateProgress(bookId, progress, pos)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 回到前台重新套用亮度（期间可能被系统亮度调节改过）
+        applyBrightness()
     }
 
     override fun onPause() {

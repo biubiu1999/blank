@@ -42,12 +42,23 @@ private fun pillBg(fill: Int, stroke: Int, strokeW: Float, radiusDp: Float, dens
 /** 文字色 60% 透明版（次级文字） */
 private fun faded(color: Int): Int = (0x99 shl 24) or (color and 0x00FFFFFF)
 
+/** 亮度滑块：0 = 跟随系统，1..100 = 10%..100% */
+private fun progressToBrightness(p: Int): Float =
+    if (p <= 0) -1f else 0.1f + (p - 1) * 0.9f / 99f
+
+private fun brightnessToProgress(v: Float): Int =
+    if (v < 0f) 0 else (1f + (v - 0.1f) / 0.9f * 99f).toInt().coerceIn(1, 100)
+
+private fun brightnessLabel(v: Float): String =
+    if (v < 0f) "跟随系统" else "${(v * 100).toInt()}%"
+
 object SettingsSheet {
     fun show(
         activity: FragmentActivity,
         settings: Settings,
         onStyleChanged: () -> Unit,
         onLayoutChanged: () -> Unit,
+        onBrightnessChanged: () -> Unit,
         onAutoOpen: () -> Unit,
     ) {
         val ctx = activity
@@ -92,6 +103,10 @@ object SettingsSheet {
         val sizeSeek = SeekBar(ctx).apply { max = 28; progress = settings.fontSize.toInt() - 12 }
         val lineValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
         val lineSeek = SeekBar(ctx).apply { max = 16; progress = ((settings.lineHeight - 1.2f) * 10).toInt() }
+        val dayValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
+        val daySeek = SeekBar(ctx).apply { max = 100; progress = brightnessToProgress(settings.dayBrightness) }
+        val nightValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
+        val nightSeek = SeekBar(ctx).apply { max = 100; progress = brightnessToProgress(settings.nightBrightness) }
 
         val dotsRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -100,6 +115,15 @@ object SettingsSheet {
         val chipsRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
 
         val sheet = BottomSheetDialog(ctx)
+
+        // BottomSheet 是独立窗口，Activity 的亮度管不到它，这里同步一份
+        fun applySheetBrightness() {
+            val w = sheet.window ?: return
+            val lp = w.attributes
+            lp.screenBrightness = settings.brightness()
+            w.attributes = lp
+        }
+
         val outlineBtn = TextView(ctx).apply {
             text = "自动阅读设置"
             textSize = 14f
@@ -176,6 +200,7 @@ object SettingsSheet {
                     settings.textColor = t.text
                     theme = THEMES.firstOrNull { it.bg == t.bg } ?: t
                     onStyleChanged()
+                    applySheetBrightness() // 切到夜间/日间主题时，弹层亮度跟着换
                     refreshAll()
                 }
             }
@@ -215,8 +240,27 @@ object SettingsSheet {
             onLayoutChanged()
         })
         lineValue.text = "%.1fx".format(settings.lineHeight)
+        // 日间 / 夜间亮度：分开存，切主题自动换用对应那套
+        daySeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            val v = progressToBrightness(p)
+            settings.dayBrightness = v
+            dayValue.text = brightnessLabel(v)
+            applySheetBrightness()
+            onBrightnessChanged()
+        })
+        dayValue.text = brightnessLabel(settings.dayBrightness)
+        nightSeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            val v = progressToBrightness(p)
+            settings.nightBrightness = v
+            nightValue.text = brightnessLabel(v)
+            applySheetBrightness()
+            onBrightnessChanged()
+        })
+        nightValue.text = brightnessLabel(settings.nightBrightness)
         seekViews.add(sizeSeek)
         seekViews.add(lineSeek)
+        seekViews.add(daySeek)
+        seekViews.add(nightSeek)
 
         // 6) 初始着色后组装
         refreshAll()
@@ -229,6 +273,14 @@ object SettingsSheet {
         panel.addView(spacer(14f))
         panel.addView(labelRow("行距", lineValue))
         panel.addView(lineSeek)
+        panel.addView(spacer(16f))
+        panel.addView(sectionLabel("屏幕亮度（日间 / 夜间分开保存）"))
+        panel.addView(spacer(8f))
+        panel.addView(labelRow("日间亮度", dayValue))
+        panel.addView(daySeek)
+        panel.addView(spacer(10f))
+        panel.addView(labelRow("夜间亮度", nightValue))
+        panel.addView(nightSeek)
         panel.addView(spacer(18f))
         panel.addView(sectionLabel("主题"))
         panel.addView(spacer(8f))
@@ -243,6 +295,7 @@ object SettingsSheet {
         sheet.apply {
             setContentView(panel)
             show()
+            applySheetBrightness()
         }
     }
 }

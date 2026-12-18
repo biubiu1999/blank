@@ -9,10 +9,14 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -22,6 +26,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
     private lateinit var db: DbHelper
+    private lateinit var settings: Settings
     private lateinit var recycler: RecyclerView
     private lateinit var emptyView: TextView
     private lateinit var loading: ProgressBar
@@ -37,6 +42,12 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // 边到边 + 手动吃 inset：Android 15 起系统强制边到边，否则标题栏会被状态栏压住
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // 查书、导书期间不自动息屏
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        settings = Settings(this)
+        setupInsets()
         db = DbHelper(this)
         BookCache.init(cacheDir)
         recycler = findViewById(R.id.recycler)
@@ -50,6 +61,34 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<FloatingActionButton>(R.id.fabImport).setOnClickListener { pickFile() }
         refreshBooks()
+    }
+
+    /** 顶部让出状态栏/挖孔，底部让出导航栏 */
+    private fun setupInsets() {
+        val type = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        val root = findViewById<View>(R.id.root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(type)
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            insets
+        }
+        // 顶栏是全蓝底，图标用浅色
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
+    }
+
+    /** 与阅读页一致的日间/夜间亮度 */
+    private fun applyBrightness() {
+        if (!::settings.isInitialized) return
+        val lp = window.attributes
+        lp.screenBrightness = settings.brightness()
+        window.attributes = lp
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyBrightness()
     }
 
     private fun refreshBooks() {

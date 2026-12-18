@@ -38,6 +38,26 @@ class Settings(context: Context) {
         get() = sp.getFloat("scroll_speed", 1.2f)
         set(value) = sp.edit().putFloat("scroll_speed", value).apply()
 
+    /**
+     * 日间亮度：-1 = 跟随系统亮度，0.1~1.0 = 应用内窗口亮度。
+     * 只作用于本应用的窗口，不改系统设置、不需要任何权限。
+     */
+    var dayBrightness: Float
+        get() = sp.getFloat("day_brightness", -1f)
+        set(value) = sp.edit().putFloat("day_brightness", value).apply()
+
+    /** 夜间亮度：默认 0.35，解决夜间主题仍然刺眼的问题 */
+    var nightBrightness: Float
+        get() = sp.getFloat("night_brightness", 0.35f)
+        set(value) = sp.edit().putFloat("night_brightness", value).apply()
+
+    /** 当前主题是否属于暗色（暗棕 / 夜间），决定用哪套亮度与状态栏图标颜色 */
+    val isNight: Boolean
+        get() = luminance(bgColor) < 0.45f
+
+    /** 当前生效的窗口亮度：-1 表示跟随系统 */
+    fun brightness(): Float = if (isNight) nightBrightness else dayBrightness
+
     companion object {
         // 7 套背景：名称 + 背景色 + 文字色（含夜间）
         val THEMES = listOf(
@@ -49,6 +69,14 @@ class Settings(context: Context) {
             Theme("暗棕", 0xFF4A3F35.toInt(), 0xFFE8DCC8.toInt()),
             Theme("夜间", 0xFF1C1C1E.toInt(), 0xFFC8C8CC.toInt()),
         )
+
+        /** 颜色感知亮度 0..1，用于判断主题明暗（0.45 以下算暗色） */
+        fun luminance(color: Int): Float {
+            val r = (color shr 16 and 0xFF) / 255f
+            val g = (color shr 8 and 0xFF) / 255f
+            val b = (color and 0xFF) / 255f
+            return 0.299f * r + 0.587f * g + 0.114f * b
+        }
     }
 
     data class Theme(val name: String, val bg: Int, val text: Int)
