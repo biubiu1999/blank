@@ -9,13 +9,6 @@ class Settings(context: Context) {
     private val sp: SharedPreferences =
         appCtx.getSharedPreferences("reader_settings", Context.MODE_PRIVATE)
 
-    init {
-        // 旧版夜间底色 #1C1C1E 迁移为纯黑
-        if (bgColor == 0xFF1C1C1E.toInt()) {
-            bgColor = 0xFF000000.toInt()
-        }
-    }
-
     var fontSize: Float
         get() = sp.getFloat("font_size", 22f)
         set(value) = sp.edit().putFloat("font_size", value).apply()
@@ -25,7 +18,11 @@ class Settings(context: Context) {
         set(value) = sp.edit().putFloat("line_height", value).apply()
 
     var bgColor: Int
-        get() = sp.getInt("bg_color", 0xFFF7F4EC.toInt())
+        // 旧版夜间底色 #1C1C1E 读出时映射为纯黑
+        get() {
+            val c = sp.getInt("bg_color", 0xFFF7F4EC.toInt())
+            return if (c == 0xFF1C1C1E.toInt()) 0xFF000000.toInt() else c
+        }
         set(value) = sp.edit().putInt("bg_color", value).apply()
 
     var textColor: Int
