@@ -1,6 +1,6 @@
 # 空白（blank）· 离线小说阅读 App · 项目交接文档
 
-> 最后更新：2026-12-18　|　当前版本：**v2.0**（versionCode 11，已签名）　|　项目状态：**功能完整，已多轮真机反馈迭代**
+> 最后更新：2026-12-19　|　当前版本：**v2.4**（versionCode 15，已签名）　|　项目状态：**功能完整，已多轮真机反馈迭代**
 
 ---
 
@@ -96,8 +96,9 @@ BOM（UTF-8/UTF-16LE）→ `CharsetDecoder` REPORT 严格解 UTF-8 → 回退 GB
 
 - **targetSdk 35 在 Android 15 上强制边到边**，`statusBarColor` 失效，不处理 inset 时顶部栏/正文会和时间、电量图标叠在一起。两个 Activity 都 `WindowCompat.setDecorFitsSystemWindows(window, false)` + `setOnApplyWindowInsetsListener` 给内容根视图加 `systemBars() or displayCutout()` 的四边 padding（阅读页还要给 `drawerPane` 加，抽屉顶部才不被状态栏压住）。分页预算用 `readerView.height`，自动跟着 padding 走，不要另行硬编码。
 - 书架页为让 inset 生效，`activity_main.xml` 外层套了一个 FrameLayout(`@id/root`)，**CoordinatorLayout 不认 padding**。
-- 亮度用 `window.attributes.screenBrightness`（0 档跟随系统 / 1~100 档映射 5%~100%）+ **极暗遮罩**（`@id/dimOverlay`，30 档以下叠加，最低 60% 黑），`Settings.dayBrightnessPct`、`nightBrightnessPct` 分开存，`Settings.isNight`（按背景色亮度 0.45 判定）自动选档。**部分机型会把窗口亮度钳在系统下限，所以「够黑」靠遮罩而不是背光**。**BottomSheet 是独立窗口，亮度要单独设**（`applySheetBrightness`），且遮罩不影响弹层。
+- 亮度口径是**相对系统背光的系数**：0 档跟随系统（`screenBrightness=-1f`）；1~100 档 = 系统亮度 ×（5%~95%），手动档最高只到系统的 95%，**一定严格暗于跟随系统**，最低钳到 3%。另有**夜间遮罩** `@id/dimOverlay`（`nightDimPct` 0~95% 黑，默认 45%，只在暗色主题叠加）：背光被机型钳死压不下去时，这层遮罩才是真正管用的变暗手段。`Settings.dayBrightnessPct`、`nightBrightnessPct` 分开存，`Settings.isNight`（按背景色亮度 0.45 判定）自动选档。**BottomSheet 是独立窗口，亮度要单独设**（`applySheetBrightness`），且遮罩不影响弹层。
 - 两个 Activity 都加了 `FLAG_KEEP_SCREEN_ON`，阅读/导入期间不自动息屏。
+- **阅读页沉浸式（v2.4）**：进入阅读页即 `controller.hide(systemBars())` 隐藏顶部状态栏 + 底部导航栏，行为 `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`（边缘滑动临时呼出）；点屏幕中间开菜单时 `show()` 呼出系统栏，关菜单/抽屉关闭后重新 `hide()`。书架页保持系统栏可见，方便返回与导书。
 
 ---
 
@@ -197,6 +198,8 @@ b55ae0a  Rename APK artifact to blank.apk / fb23b75 versioning
 | v2.0 | 12-18 | **日间/夜间双档亮度滑条**（窗口亮度，无需权限）、**FLAG_KEEP_SCREEN_ON 不息屏**、**手动吃 systemBars/挖孔 inset**（修 Android 15 边到边导致顶部栏压住时间电量） |
 | v2.1 | 12-18 | 亮度档位重做：0 档跟随系统 / 1~100 档（1 最暗）+ 30 档以下叠加极暗遮罩（最低 60% 黑），夜间默认 25 |
 | v2.2 | 12-18 | 滚动模式绘制窗口按「行与屏幕相交」算（修顶部行跳一下消失，现在滑出屏幕才被裁掉）、顶部留白 40dp→20dp（`paddingTop`/`paddingBottom` 拆分） |
+| v2.3 | 12-18 | 亮度口径改为相对系统背光系数：0 档跟随系统，手动档 5%~95%（严格暗于跟随系统）；新增「夜间遮罩」滑条（0~95% 黑，只在暗色主题叠加） |
+| v2.4 | 12-19 | 阅读页沉浸式隐藏顶部状态栏/底部导航栏，点中间呼出菜单时同步显示、关闭后重新隐藏；边缘滑动可临时呼出系统栏 |
 
 ---
 
