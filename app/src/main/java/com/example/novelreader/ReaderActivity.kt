@@ -15,6 +15,7 @@ import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -92,7 +93,21 @@ class ReaderActivity : AppCompatActivity() {
         bindViews()
         setupInsets()
         setupReader()
+        enterImmersive()
         loadBook()
+    }
+
+    /** 沉浸式：隐藏顶部状态栏与底部导航栏，阅读区占满整屏；边缘滑动可临时呼出 */
+    private fun enterImmersive() {
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        c.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    /** 呼出系统栏（配合顶部/底部菜单一起显示） */
+    private fun exitImmersive() {
+        WindowCompat.getInsetsController(window, window.decorView)
+            .show(WindowInsetsCompat.Type.systemBars())
     }
 
     /** 顶部让出状态栏/挖孔，底部让出导航栏：正文和菜单都不会再和系统信息交叉 */
@@ -172,6 +187,13 @@ class ReaderActivity : AppCompatActivity() {
         )
         drawerList.adapter = drawerAdapter
 
+        // 抽屉关闭后，菜单没打开就重新回到沉浸式（隐藏系统栏）
+        drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerClosed(drawerView: View) {
+                if (!menuVisible) enterImmersive()
+            }
+        })
+
         applyStyle()
         readerView.onPageChanged = { updateIndicator() }
         readerView.onScrollProgress = { updateIndicator() } // 手动拖动/惯性/自动滚动统一驱动状态栏
@@ -232,13 +254,13 @@ class ReaderActivity : AppCompatActivity() {
         saveProgress()
     }
 
-    /** 应用当前主题对应的亮度：背光 5%~100%（0 档跟随系统）+ 低档位的极暗遮罩 */
+    /** 应用当前主题对应的亮度：相对系统变暗系数 + 夜间极暗遮罩 */
     private fun applyBrightness() {
         val pct = settings.brightnessPct()
         val lp = window.attributes
         lp.screenBrightness = settings.windowBrightness(pct)
         window.attributes = lp
-        dimOverlay.alpha = settings.dimAlpha(pct)
+        dimOverlay.alpha = settings.dimAlpha()
     }
 
     /** 找到与当前设置最接近的主题（自定义色以夜间开关判定） */
@@ -335,6 +357,8 @@ class ReaderActivity : AppCompatActivity() {
         menuVisible = !menuVisible
         topBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
         bottomBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
+        // 菜单打开时呼出系统栏，关闭时回到沉浸式隐藏
+        if (menuVisible) exitImmersive() else enterImmersive()
     }
 
     private fun toggleNight() {
@@ -365,6 +389,7 @@ class ReaderActivity : AppCompatActivity() {
         syncTabs()
         refreshDrawer()
         drawerLayout.openDrawer(GravityCompat.START)
+        exitImmersive()
     }
 
     private fun switchDrawerTab(tab: Int) {
@@ -498,6 +523,7 @@ class ReaderActivity : AppCompatActivity() {
         super.onResume()
         // 回到前台重新套用亮度（期间可能被系统亮度调节改过）
         applyBrightness()
+        if (!menuVisible) enterImmersive()
     }
 
     override fun onPause() {

@@ -18,6 +18,17 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
+        <!-- 极暗遮罩：只压正文，压在菜单/状态栏之下，调到最暗时菜单仍能看清点得到 -->
+        <View
+            android:id="@+id/dimOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#FF000000"
+            android:alpha="0"
+            android:clickable="false"
+            android:focusable="false"
+            android:importantForAccessibility="no" />
+
         <!-- 加载中 -->
         <LinearLayout
             android:id="@+id/loadingView"
@@ -185,17 +196,6 @@
                 android:paddingTop="6dp"
                 android:paddingBottom="6dp" />
         </LinearLayout>
-
-        <!-- 极暗遮罩：亮度调到 30 档以下时叠加，遮住整屏但不吃触摸 -->
-        <View
-            android:id="@+id/dimOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="#FF000000"
-            android:alpha="0"
-            android:clickable="false"
-            android:focusable="false"
-            android:importantForAccessibility="no" />
     </FrameLayout>
 
     <!-- 左侧抽屉：目录 / 书签 -->

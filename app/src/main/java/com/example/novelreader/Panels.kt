@@ -42,7 +42,7 @@ private fun pillBg(fill: Int, stroke: Int, strokeW: Float, radiusDp: Float, dens
 /** 文字色 60% 透明版（次级文字） */
 private fun faded(color: Int): Int = (0x99 shl 24) or (color and 0x00FFFFFF)
 
-/** 亮度档位：0 = 跟随系统，1~100 = 应用内亮度（1 最暗） */
+/** 亮度档位：0 = 跟随系统，1~100 = 相对系统变暗（1 最暗） */
 private fun pctLabel(p: Int): String = if (p <= 0) "跟随系统" else "$p%"
 
 object SettingsSheet {
@@ -100,6 +100,8 @@ object SettingsSheet {
         val daySeek = SeekBar(ctx).apply { max = 100; progress = settings.dayBrightnessPct.coerceIn(0, 100) }
         val nightValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
         val nightSeek = SeekBar(ctx).apply { max = 100; progress = settings.nightBrightnessPct.coerceIn(0, 100) }
+        val dimValue = TextView(ctx).apply { textSize = 13f; subViews.add(this) }
+        val dimSeek = SeekBar(ctx).apply { max = 95; progress = settings.nightDimPct.coerceIn(0, 95) }
 
         val dotsRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -233,7 +235,7 @@ object SettingsSheet {
             onLayoutChanged()
         })
         lineValue.text = "%.1fx".format(settings.lineHeight)
-        // 日间 / 夜间亮度：分开存，切主题自动换用对应那套；最左为跟随系统，1 最暗
+        // 日间 / 夜间变暗：分开存，切主题自动换用对应那套；最左为跟随系统
         daySeek.setOnSeekBarChangeListener(simpleSeek { p ->
             settings.dayBrightnessPct = p
             dayValue.text = pctLabel(p)
@@ -248,10 +250,18 @@ object SettingsSheet {
             onBrightnessChanged()
         })
         nightValue.text = pctLabel(settings.nightBrightnessPct)
+        // 夜间变暗：叠加黑遮罩，背光压不下去的机型靠它继续变暗（只在暗色主题生效）
+        dimSeek.setOnSeekBarChangeListener(simpleSeek { p ->
+            settings.nightDimPct = p
+            dimValue.text = "$p%"
+            onBrightnessChanged()
+        })
+        dimValue.text = "${settings.nightDimPct}%"
         seekViews.add(sizeSeek)
         seekViews.add(lineSeek)
         seekViews.add(daySeek)
         seekViews.add(nightSeek)
+        seekViews.add(dimSeek)
 
         // 6) 初始着色后组装
         refreshAll()
@@ -265,13 +275,16 @@ object SettingsSheet {
         panel.addView(labelRow("行距", lineValue))
         panel.addView(lineSeek)
         panel.addView(spacer(16f))
-        panel.addView(sectionLabel("屏幕亮度（最左跟随系统，1 最暗）"))
+        panel.addView(sectionLabel("亮度：0 跟随系统，其余为相对系统变暗"))
         panel.addView(spacer(8f))
-        panel.addView(labelRow("日间亮度", dayValue))
+        panel.addView(labelRow("日间变暗", dayValue))
         panel.addView(daySeek)
         panel.addView(spacer(10f))
-        panel.addView(labelRow("夜间亮度", nightValue))
+        panel.addView(labelRow("夜间变暗", nightValue))
         panel.addView(nightSeek)
+        panel.addView(spacer(10f))
+        panel.addView(labelRow("夜间遮罩（额外压黑）", dimValue))
+        panel.addView(dimSeek)
         panel.addView(spacer(18f))
         panel.addView(sectionLabel("主题"))
         panel.addView(spacer(8f))

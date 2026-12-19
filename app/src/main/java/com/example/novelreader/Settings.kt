@@ -5,8 +5,9 @@ import android.content.SharedPreferences
 
 /** 阅读偏好设置，全部存本地 SharedPreferences */
 class Settings(context: Context) {
+    private val appCtx = context.applicationContext
     private val sp: SharedPreferences =
-        context.applicationContext.getSharedPreferences("reader_settings", Context.MODE_PRIVATE)
+        appCtx.getSharedPreferences("reader_settings", Context.MODE_PRIVATE)
 
     var fontSize: Float
         get() = sp.getFloat("font_size", 22f)
@@ -39,35 +40,56 @@ class Settings(context: Context) {
         set(value) = sp.edit().putFloat("scroll_speed", value).apply()
 
     /**
-     * 亮度档位：0 = 跟随系统，1~100 = 应用内亮度（1 最暗）。
-     * 只作用于本应用的窗口，不改系统设置、不需要任何权限。
+     * 变暗档位：0 = 跟随系统；1~100 = 相对系统背光的比例。
+     * 手动档最高只到系统的 95%（严格暗于跟随系统），最低约系统的 5%；
+     * 只作用于本应用窗口，不改系统设置、不需要权限。
      */
     var dayBrightnessPct: Int
         get() = sp.getInt("day_brightness_pct", 0)
         set(value) = sp.edit().putInt("day_brightness_pct", value.coerceIn(0, 100)).apply()
 
-    /** 夜间亮度档位：默认 25（旧版固定 35 仍偏亮），可一路调到 1 */
+    /** 夜间变暗档位：默认 30（系统的约 32%），1 最暗、100 最亮（仍略暗于系统） */
     var nightBrightnessPct: Int
-        get() = sp.getInt("night_brightness_pct", 25)
+        get() = sp.getInt("night_brightness_pct", 30)
         set(value) = sp.edit().putInt("night_brightness_pct", value.coerceIn(0, 100)).apply()
+
+    /** 夜间额外变暗遮罩（%黑，0~95）：只在暗色主题叠加，背光压不下去时靠它继续变暗 */
+    var nightDimPct: Int
+        get() = sp.getInt("night_dim_pct", 45)
+        set(value) = sp.edit().putInt("night_dim_pct", value.coerceIn(0, 95)).apply()
 
     /** 当前主题是否属于暗色（暗棕 / 夜间），决定用哪套亮度与状态栏图标颜色 */
     val isNight: Boolean
         get() = luminance(bgColor) < 0.45f
 
-    /** 当前生效的亮度档位（0 = 跟随系统） */
+    /** 当前生效的变暗档位（0 = 跟随系统） */
     fun brightnessPct(): Int = if (isNight) nightBrightnessPct else dayBrightnessPct
 
-    /** 窗口背光：0 档跟随系统（-1），1~100 档映射到 5%~100% */
-    fun windowBrightness(pct: Int): Float =
-        if (pct <= 0) -1f else 0.05f + 0.95f * (pct - 1) / 99f
+    /** 系统当前背光档位（0~255），读不到时按 128（中值）兜底 */
+    private fun systemBrightness(): Int = try {
+        android.provider.Settings.System.getInt(
+            appCtx.contentResolver,
+            android.provider.Settings.System.SCREEN_BRIGHTNESS,
+            128,
+        )
+    } catch (_: Exception) { 128 }
 
     /**
-     * 额外变暗遮罩：30 档以下逐级叠加，最低档叠加 60% 黑。
-     * 部分机型把窗口亮度钳在系统下限（压不到 5%），这层遮罩保证「调到最低是真的黑」。
+     * 窗口背光：0 档跟随系统（-1）；手动档 = 系统亮度 ×（5%~95%），最低钳到 3%。
+     * 因为乘了系数，手动档一定暗于跟随系统；系数再低也压不下去的部分交给遮罩。
      */
-    fun dimAlpha(pct: Int): Float =
-        if (pct in 1..30) (30 - pct) / 29f * 0.6f else 0f
+    fun windowBrightness(pct: Int): Float {
+        if (pct <= 0) return -1f
+        val base = systemBrightness() / 255f
+        val factor = 0.05f + (pct - 1) / 99f * 0.90f
+        return (base * factor).coerceIn(0.03f, 1f)
+    }
+
+    /**
+     * 极暗遮罩 alpha：暗色主题下取 nightDimPct，最高 95% 黑。
+     * 部分机型把窗口亮度钳在系统下限（背光根本压不下去），这层遮罩才是真正管用的变暗手段。
+     */
+    fun dimAlpha(): Float = if (isNight) nightDimPct / 100f else 0f
 
     companion object {
         // 7 套背景：名称 + 背景色 + 文字色（含夜间）
