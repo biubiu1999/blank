@@ -18,16 +18,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 
-        <!-- 极暗遮罩：只压正文，压在菜单/状态栏之下，调到最暗时菜单仍能看清点得到 -->
-        <View
-            android:id="@+id/dimOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="#FF000000"
-            android:alpha="0"
-            android:clickable="false"
-            android:focusable="false"
-            android:importantForAccessibility="no" />
+        <!-- 极暗遮罩由 ReaderView 自绘（见 setDimAlpha），这里不再放独立 alpha 层 -->
 
         <!-- 加载中 -->
         <LinearLayout

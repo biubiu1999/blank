@@ -3,6 +3,7 @@ package com.example.novelreader
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.GestureDetector
@@ -10,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.OverScroller
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * 自绘阅读视图。用 StaticLayout 逐页排版文字（原生、无 WebView、无重型引擎）。
@@ -39,6 +41,15 @@ class ReaderView @JvmOverloads constructor(
 
     // 绘制
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT }
+    private val dimPaint = Paint().apply { color = 0xFF000000.toInt() }
+
+    /** 夜间额外压黑遮罩的不透明度（0..1）；直接画在本视图内，避免再叠一层带 alpha 的独立合成层 */
+    private var dimAlpha = 0f
+    fun setDimAlpha(a: Float) {
+        dimAlpha = a.coerceIn(0f, 1f)
+        invalidate()
+    }
+
     private val density = resources.displayMetrics.density
     private val paddingH = 30f * density // 左右各 30px→10dp 紧凑排版
     private val paddingTop = 20f * density // 顶部留白（原 40dp 的一半，屏幕上不再空一大块）
@@ -326,13 +337,19 @@ class ReaderView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(bgColor)
-        if (pages.isEmpty()) return
-
-        if (pageMode == 3) {
-            drawScrollMode(canvas)
-        } else {
-            drawPageMode(canvas)
+        // SRC 模式整屏铺底色：每帧从一块不透明底色起步，杜绝上一帧文字残留被叠进合成结果（重影/发虚）
+        canvas.drawColor(bgColor, PorterDuff.Mode.SRC)
+        if (pages.isNotEmpty()) {
+            if (pageMode == 3) {
+                drawScrollMode(canvas)
+            } else {
+                drawPageMode(canvas)
+            }
+        }
+        // 压黑遮罩直接画在本视图内，不再用一个带 alpha 的独立 View 去做二次合成
+        if (dimAlpha > 0f) {
+            dimPaint.alpha = (dimAlpha * 255f).roundToInt()
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
         }
     }
 
@@ -425,11 +442,13 @@ class ReaderView @JvmOverloads constructor(
     private fun drawScrollMode(canvas: Canvas) {
         if (lines.isEmpty()) return
         val lineH = fontSizePx * lineHeight
-        val first = ((scrollY - paddingTop) / lineH).toInt().coerceIn(0, lines.size - 1)
-        val last = (((scrollY - paddingTop + height) / lineH).toInt() + 1).coerceAtMost(lines.size)
+        // 滚动坐标对齐到整数像素，避免字形落在亚像素位置上导致边缘抗锯齿每帧重算、看着发虚忽深忽浅
+        val sy = scrollY.roundToInt()
+        val first = ((sy - paddingTop) / lineH).toInt().coerceIn(0, lines.size - 1)
+        val last = (((sy - paddingTop + height) / lineH).toInt() + 1).coerceAtMost(lines.size)
 
         for (k in first until last) {
-            val y = paddingTop + k * lineH - scrollY
+            val y = paddingTop + k * lineH - sy
             canvas.drawText(lines[k], paddingH, y + fontSizePx, textPaint)
         }
     }

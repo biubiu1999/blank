@@ -35,8 +35,6 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var pageIndicator: TextView
     private lateinit var autoStatus: TextView
     private lateinit var barActions: List<TextView>
-    /** 极暗遮罩：硬件背光压不下去时靠它继续变暗 */
-    private lateinit var dimOverlay: View
 
     // 底部状态栏（随菜单显示，阅读时隐藏）
     private lateinit var statusBar: View
@@ -145,7 +143,6 @@ class ReaderActivity : AppCompatActivity() {
         statusProgress = findViewById(R.id.statusProgress)
         tabCatalog = findViewById(R.id.tabCatalog)
         tabBookmark = findViewById(R.id.tabBookmark)
-        dimOverlay = findViewById(R.id.dimOverlay)
         titleText.text = bookName
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
@@ -262,7 +259,8 @@ class ReaderActivity : AppCompatActivity() {
         val lp = window.attributes
         lp.screenBrightness = settings.windowBrightness(pct)
         window.attributes = lp
-        dimOverlay.alpha = settings.dimAlpha()
+        // 压黑遮罩由阅读视图自绘，避免再叠一层带 alpha 的独立合成层（滚动时易出重影/闪烁）
+        readerView.setDimAlpha(settings.dimAlpha())
     }
 
     /** 找到与当前设置最接近的主题（自定义色以夜间开关判定） */
