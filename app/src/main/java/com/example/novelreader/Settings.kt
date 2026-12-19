@@ -18,10 +18,11 @@ class Settings(context: Context) {
         set(value) = sp.edit().putFloat("line_height", value).apply()
 
     var bgColor: Int
-        // 旧版夜间底色 #1C1C1E 读出时映射为纯黑
+        // v2.5/2.6 曾把夜间底色存成纯黑 #000000；纯黑 + 近白文字在 OLED 高刷屏上滚动彩边明显，
+        // v2.7 起回到深灰近黑 #1C1C1E 低对比，旧存档里的纯黑一并迁移过来
         get() {
             val c = sp.getInt("bg_color", 0xFFF7F4EC.toInt())
-            return if (c == 0xFF1C1C1E.toInt()) 0xFF000000.toInt() else c
+            return if (c == 0xFF000000.toInt()) 0xFF1C1C1E.toInt() else c
         }
         set(value) = sp.edit().putInt("bg_color", value).apply()
 
@@ -104,7 +105,7 @@ class Settings(context: Context) {
             Theme("米黄", 0xFFFFF4D6.toInt(), 0xFF4A3B1F.toInt()),
             Theme("浅灰", 0xFFEEEEEE.toInt(), 0xFF333333.toInt()),
             Theme("暗棕", 0xFF4A3F35.toInt(), 0xFFE8DCC8.toInt()),
-            Theme("夜间", 0xFF000000.toInt(), 0xFFEDEDF0.toInt()),
+            Theme("夜间", 0xFF1C1C1E.toInt(), 0xFFC8C8CC.toInt()),
         )
 
         /** 颜色感知亮度 0..1，用于判断主题明暗（0.45 以下算暗色） */
