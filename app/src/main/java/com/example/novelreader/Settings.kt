@@ -9,6 +9,13 @@ class Settings(context: Context) {
     private val sp: SharedPreferences =
         appCtx.getSharedPreferences("reader_settings", Context.MODE_PRIVATE)
 
+    init {
+        // 旧版夜间底色 #1C1C1E 迁移为纯黑
+        if (bgColor == 0xFF1C1C1E.toInt()) {
+            bgColor = 0xFF000000.toInt()
+        }
+    }
+
     var fontSize: Float
         get() = sp.getFloat("font_size", 22f)
         set(value) = sp.edit().putFloat("font_size", value).apply()
@@ -100,7 +107,7 @@ class Settings(context: Context) {
             Theme("米黄", 0xFFFFF4D6.toInt(), 0xFF4A3B1F.toInt()),
             Theme("浅灰", 0xFFEEEEEE.toInt(), 0xFF333333.toInt()),
             Theme("暗棕", 0xFF4A3F35.toInt(), 0xFFE8DCC8.toInt()),
-            Theme("夜间", 0xFF1C1C1E.toInt(), 0xFFC8C8CC.toInt()),
+            Theme("夜间", 0xFF000000.toInt(), 0xFFEDEDF0.toInt()),
         )
 
         /** 颜色感知亮度 0..1，用于判断主题明暗（0.45 以下算暗色） */

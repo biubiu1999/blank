@@ -38,7 +38,8 @@ class ReaderActivity : AppCompatActivity() {
     /** 极暗遮罩：硬件背光压不下去时靠它继续变暗 */
     private lateinit var dimOverlay: View
 
-    // 底部状态栏（常驻）
+    // 底部状态栏（随菜单显示，阅读时隐藏）
+    private lateinit var statusBar: View
     private lateinit var statusChapter: TextView
     private lateinit var statusPage: TextView
     private lateinit var statusProgress: ProgressBar
@@ -138,6 +139,7 @@ class ReaderActivity : AppCompatActivity() {
         drawerLayout = findViewById(R.id.drawerLayout)
         drawerPane = findViewById(R.id.drawerPane)
         drawerList = findViewById(R.id.drawerList)
+        statusBar = findViewById(R.id.statusBar)
         statusChapter = findViewById(R.id.statusChapter)
         statusPage = findViewById(R.id.statusPage)
         statusProgress = findViewById(R.id.statusProgress)
@@ -357,6 +359,8 @@ class ReaderActivity : AppCompatActivity() {
         menuVisible = !menuVisible
         topBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
         bottomBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
+        // 章节/进度栏随菜单一起显示，阅读时隐藏
+        statusBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
         // 菜单打开时呼出系统栏，关闭时回到沉浸式隐藏
         if (menuVisible) exitImmersive() else enterImmersive()
     }
