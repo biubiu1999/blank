@@ -53,12 +53,12 @@ class DrawerAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val t = theme
-        val sub = (0x99 shl 24) or (t.text and 0x00FFFFFF)
         if (mode == 0) {
             val ch = chapters[position]
             val isCurrent = position == currentChapter
             holder.text.text = ch.title
-            holder.text.setTextColor(if (isCurrent) t.text else sub)
+            // 章节标题与正文/菜单共用同一套亮度，当前章只靠加粗 + 高亮底色区分
+            holder.text.setTextColor(t.text)
             holder.text.setTypeface(null, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
             holder.text.textSize = if (isCurrent) 15f else 14f
             holder.text.background = if (isCurrent) {

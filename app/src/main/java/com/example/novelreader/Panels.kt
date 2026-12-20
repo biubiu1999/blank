@@ -157,13 +157,14 @@ object SettingsSheet {
             } else {
                 pillBg((0x14 shl 24) or (theme.text and 0x00FFFFFF), faded(theme.text), 1f, 16f, dens)
             }
-            tv.setTextColor(if (selected) theme.bg else faded(theme.text))
+            tv.setTextColor(if (selected) theme.bg else theme.text)
         }
 
         fun refreshAll() {
             panel.background = panelBg(theme.bg, dens)
             title.setTextColor(theme.text)
-            subViews.forEach { it.setTextColor(faded(theme.text)) }
+            // 面板内标签 / 数值与标题共用同一套文字亮度
+            subViews.forEach { it.setTextColor(theme.text) }
             seekViews.forEach {
                 it.progressTintList = ColorStateList.valueOf(theme.text)
                 it.thumbTintList = ColorStateList.valueOf(theme.text)
@@ -335,13 +336,13 @@ object AutoSheet {
             trackTintList = ColorStateList.valueOf((0x3F shl 24) or (theme.text and 0x00FFFFFF))
         }
 
-        val intervalValue = TextView(ctx).apply { textSize = 13f; setTextColor(faded(theme.text)) }
+        val intervalValue = TextView(ctx).apply { textSize = 13f; setTextColor(theme.text) }
         val intervalSeek = SeekBar(ctx).apply { max = 27; progress = (settings.autoInterval / 1000).toInt() - 3 }
-        val speedValue = TextView(ctx).apply { textSize = 13f; setTextColor(faded(theme.text)) }
+        val speedValue = TextView(ctx).apply { textSize = 13f; setTextColor(theme.text) }
         val speedSeek = SeekBar(ctx).apply { max = 27; progress = ((settings.scrollSpeed - 0.3f) * 10).toInt() }
 
         fun label(txt: String): TextView = TextView(ctx).apply {
-            this.text = txt; textSize = 13f; setTextColor(faded(theme.text))
+            this.text = txt; textSize = 13f; setTextColor(theme.text)
         }
 
         fun labelRow(l: TextView, v: TextView): LinearLayout = LinearLayout(ctx).apply {

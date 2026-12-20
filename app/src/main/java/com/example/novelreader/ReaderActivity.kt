@@ -42,6 +42,12 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var statusPage: TextView
     private lateinit var statusProgress: ProgressBar
 
+    // 底部翻页导航（上一页 / 下一页，随菜单显示）
+    private lateinit var pageNavBar: View
+    private lateinit var btnPrev: TextView
+    private lateinit var btnNext: TextView
+    private lateinit var navPageText: TextView
+
     // 左侧抽屉（目录 / 书签）
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var drawerPane: View
@@ -141,6 +147,10 @@ class ReaderActivity : AppCompatActivity() {
         statusChapter = findViewById(R.id.statusChapter)
         statusPage = findViewById(R.id.statusPage)
         statusProgress = findViewById(R.id.statusProgress)
+        pageNavBar = findViewById(R.id.pageNavBar)
+        btnPrev = findViewById(R.id.btnPrev)
+        btnNext = findViewById(R.id.btnNext)
+        navPageText = findViewById(R.id.navPageText)
         tabCatalog = findViewById(R.id.tabCatalog)
         tabBookmark = findViewById(R.id.tabBookmark)
         titleText.text = bookName
@@ -161,6 +171,8 @@ class ReaderActivity : AppCompatActivity() {
         tabCatalog.setOnClickListener { switchDrawerTab(0) }
         tabBookmark.setOnClickListener { switchDrawerTab(1) }
         findViewById<TextView>(R.id.btnStopAuto).setOnClickListener { stopAuto() }
+        btnPrev.setOnClickListener { if (!readerView.isAtStart()) { readerView.prevPage(); saveProgress(); updateIndicator() } }
+        btnNext.setOnClickListener { if (!readerView.isAtEnd()) { readerView.nextPage(); saveProgress(); updateIndicator() } }
     }
 
     private fun setupReader() {
@@ -223,12 +235,15 @@ class ReaderActivity : AppCompatActivity() {
         titleText.setTextColor(barText)
         pageIndicator.setTextColor(barText)
         barActions.forEach { it.setTextColor(barText) }
+        // 翻页导航按钮与页码共用同一套文字亮度
+        btnPrev.setTextColor(barText)
+        btnNext.setTextColor(barText)
+        navPageText.setTextColor(barText)
 
-        // 状态栏：背景同主题，文字淡化，进度条随主题
-        val faded = (0x99 shl 24) or (theme.text and 0x00FFFFFF)
+        // 状态栏：背景同主题，文字与标题/菜单共用同一套亮度，进度条随主题
         findViewById<View>(R.id.statusBar).setBackgroundColor(theme.bg)
-        statusChapter.setTextColor(faded)
-        statusPage.setTextColor(faded)
+        statusChapter.setTextColor(barText)
+        statusPage.setTextColor(barText)
         statusProgress.progressTintList = ColorStateList.valueOf(theme.text)
         statusProgress.progressBackgroundTintList =
             ColorStateList.valueOf((0x22 shl 24) or (theme.text and 0x00FFFFFF))
@@ -339,6 +354,15 @@ class ReaderActivity : AppCompatActivity() {
         val cur = readerView.getCurrentIndex() + 1
         val total = maxOf(1, readerView.getPageCount())
         pageIndicator.text = "$cur/$total"
+        navPageText.text = "$cur/$total"
+        // 翻页按钮两端禁用：开头禁用上一页，末尾禁用下一页；禁用态只压暗，不改主题色
+        val atStart = readerView.isAtStart()
+        val atEnd = readerView.isAtEnd()
+        btnPrev.isEnabled = !atStart
+        btnNext.isEnabled = !atEnd
+        val disabled = (0x66 shl 24) or (currentTheme.text and 0x00FFFFFF)
+        btnPrev.setTextColor(if (atStart) disabled else currentTheme.text)
+        btnNext.setTextColor(if (atEnd) disabled else currentTheme.text)
         // 底部状态栏：章节名 + 百分比 + 页码 + 进度条
         if (fullText.isEmpty()) {
             statusPage.text = ""
@@ -357,8 +381,9 @@ class ReaderActivity : AppCompatActivity() {
         menuVisible = !menuVisible
         topBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
         bottomBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
-        // 章节/进度栏随菜单一起显示，阅读时隐藏
+        // 章节/进度栏与翻页导航随菜单一起显示，阅读时隐藏
         statusBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
+        pageNavBar.visibility = if (menuVisible) View.VISIBLE else View.GONE
         // 菜单打开时呼出系统栏，关闭时回到沉浸式隐藏
         if (menuVisible) exitImmersive() else enterImmersive()
     }
@@ -401,10 +426,10 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun syncTabs() {
+        // 两个 tab 共用同一套文字亮度，选中态只靠加粗区分
         val t = currentTheme.text
-        val faded = (0x99 shl 24) or (t and 0x00FFFFFF)
-        tabCatalog.setTextColor(if (drawerTab == 0) t else faded)
-        tabBookmark.setTextColor(if (drawerTab == 1) t else faded)
+        tabCatalog.setTextColor(t)
+        tabBookmark.setTextColor(t)
         tabCatalog.setTypeface(null, if (drawerTab == 0) Typeface.BOLD else Typeface.NORMAL)
         tabBookmark.setTypeface(null, if (drawerTab == 1) Typeface.BOLD else Typeface.NORMAL)
     }

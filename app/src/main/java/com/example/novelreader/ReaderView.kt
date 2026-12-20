@@ -285,6 +285,36 @@ class ReaderView @JvmOverloads constructor(
         }
     }
 
+    /** 底部翻页按钮：翻页模式走整页翻页；滚动模式按一屏上下翻 */
+    fun prevPage() {
+        if (pageMode != 3) { goPrev(); return }
+        scroller.forceFinished(true)
+        val visible = (height - paddingTop - paddingBottom - bottomInset).coerceAtLeast(1f)
+        scrollY = (scrollY - visible).coerceIn(0f, maxScrollY)
+        onScrollProgress?.invoke()
+        onDragEnd?.invoke()
+        invalidate()
+    }
+
+    /** 底部翻页按钮：翻页模式走整页翻页；滚动模式按一屏上下翻 */
+    fun nextPage() {
+        if (pageMode != 3) { goNext(); return }
+        scroller.forceFinished(true)
+        val visible = (height - paddingTop - paddingBottom - bottomInset).coerceAtLeast(1f)
+        scrollY = (scrollY + visible).coerceIn(0f, maxScrollY)
+        onScrollProgress?.invoke()
+        onDragEnd?.invoke()
+        invalidate()
+    }
+
+    /** 是否已在开头（用于禁用上一页按钮） */
+    fun isAtStart(): Boolean =
+        if (pageMode == 3) scrollY <= 0f else currentIndex <= 0
+
+    /** 是否已在末尾（用于禁用下一页按钮） */
+    fun isAtEnd(): Boolean =
+        if (pageMode == 3) scrollY >= maxScrollY else currentIndex >= pages.size - 1
+
     /** 自动滚动一步；返回是否已到底（同时终止惯性滑行避免打架） */
     fun autoScrollStep(px: Float): Boolean {
         if (pageMode != 3) return true
