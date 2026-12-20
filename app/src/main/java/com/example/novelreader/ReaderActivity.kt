@@ -47,6 +47,8 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var btnPrev: TextView
     private lateinit var btnNext: TextView
     private lateinit var navPageText: TextView
+    private lateinit var loadingText: TextView
+    private lateinit var drawerDivider: View
 
     // 左侧抽屉（目录 / 书签）
     private lateinit var drawerLayout: DrawerLayout
@@ -134,6 +136,7 @@ class ReaderActivity : AppCompatActivity() {
     private fun bindViews() {
         readerView = findViewById(R.id.readerView)
         loadingView = findViewById(R.id.loadingView)
+        loadingText = findViewById(R.id.loadingText)
         topBar = findViewById(R.id.topBar)
         bottomBar = findViewById(R.id.bottomBar)
         autoBar = findViewById(R.id.autoBar)
@@ -142,6 +145,7 @@ class ReaderActivity : AppCompatActivity() {
         autoStatus = findViewById(R.id.autoStatus)
         drawerLayout = findViewById(R.id.drawerLayout)
         drawerPane = findViewById(R.id.drawerPane)
+        drawerDivider = findViewById(R.id.drawerDivider)
         drawerList = findViewById(R.id.drawerList)
         statusBar = findViewById(R.id.statusBar)
         statusChapter = findViewById(R.id.statusChapter)
@@ -231,6 +235,8 @@ class ReaderActivity : AppCompatActivity() {
         findViewById<View>(R.id.root).setBackgroundColor(theme.bg)
         topBar.setBackgroundColor(theme.bg)
         bottomBar.setBackgroundColor(theme.bg)
+        // 翻页导航栏背景与正文/菜单同主题，夜间不再残留浅色底
+        pageNavBar.setBackgroundColor(theme.bg)
         val barText = theme.text
         titleText.setTextColor(barText)
         pageIndicator.setTextColor(barText)
@@ -250,6 +256,8 @@ class ReaderActivity : AppCompatActivity() {
 
         // 抽屉与底部导航栏沉浸
         drawerPane.setBackgroundColor(theme.bg)
+        drawerDivider.setBackgroundColor((0x22 shl 24) or (theme.text and 0x00FFFFFF))
+        loadingText.setTextColor(barText)
         window.navigationBarColor = theme.bg
         syncTabs()
         refreshDrawer()
