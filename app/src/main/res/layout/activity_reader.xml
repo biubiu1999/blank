@@ -148,7 +148,7 @@
                 android:progress="0" />
         </LinearLayout>
 
-        <!-- 翻页导航：上一页 / 下一页，随菜单显示，阅读时隐藏 -->
+        <!-- 章节导航：上一章 / 下一章，随菜单显示，阅读时隐藏 -->
         <LinearLayout
             android:id="@+id/pageNavBar"
             android:layout_width="match_parent"
@@ -162,7 +162,7 @@
             android:visibility="gone">
 
             <TextView android:id="@+id/btnPrev" style="@style/ReaderBarAction"
-                android:text="@string/prev_page" />
+                android:text="@string/prev_chapter" />
             <TextView
                 android:id="@+id/navPageText"
                 android:layout_width="0dp"
@@ -172,7 +172,7 @@
                 android:textSize="12sp"
                 android:singleLine="true" />
             <TextView android:id="@+id/btnNext" style="@style/ReaderBarAction"
-                android:text="@string/next_page" />
+                android:text="@string/next_chapter" />
         </LinearLayout>
 
         <!-- 自动阅读悬浮条 -->

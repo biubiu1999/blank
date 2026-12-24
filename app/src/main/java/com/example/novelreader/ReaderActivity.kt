@@ -42,7 +42,7 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var statusPage: TextView
     private lateinit var statusProgress: ProgressBar
 
-    // 底部翻页导航（上一页 / 下一页，随菜单显示）
+    // 底部章节导航（上一章 / 下一章，随菜单显示）
     private lateinit var pageNavBar: View
     private lateinit var btnPrev: TextView
     private lateinit var btnNext: TextView
@@ -175,8 +175,8 @@ class ReaderActivity : AppCompatActivity() {
         tabCatalog.setOnClickListener { switchDrawerTab(0) }
         tabBookmark.setOnClickListener { switchDrawerTab(1) }
         findViewById<TextView>(R.id.btnStopAuto).setOnClickListener { stopAuto() }
-        btnPrev.setOnClickListener { if (!readerView.isAtStart()) { readerView.prevPage(); saveProgress(); updateIndicator() } }
-        btnNext.setOnClickListener { if (!readerView.isAtEnd()) { readerView.nextPage(); saveProgress(); updateIndicator() } }
+        btnPrev.setOnClickListener { jumpChapterBy(-1) }
+        btnNext.setOnClickListener { jumpChapterBy(1) }
     }
 
     private fun setupReader() {
@@ -362,15 +362,18 @@ class ReaderActivity : AppCompatActivity() {
         val cur = readerView.getCurrentIndex() + 1
         val total = maxOf(1, readerView.getPageCount())
         pageIndicator.text = "$cur/$total"
-        navPageText.text = "$cur/$total"
-        // 翻页按钮两端禁用：开头禁用上一页，末尾禁用下一页；禁用态只压暗，不改主题色
-        val atStart = readerView.isAtStart()
-        val atEnd = readerView.isAtEnd()
-        btnPrev.isEnabled = !atStart
-        btnNext.isEnabled = !atEnd
+        // 章节导航按钮边界：无目录或只有一章时不可跳章；禁用态只压暗，不改主题色
+        val pos0 = readerView.currentPosition()
+        val curCh = chapters.indexOfLast { it.start <= pos0 }
+        val chCount = chapters.size
+        navPageText.text = if (curCh >= 0) "第 ${curCh + 1}/$chCount 章" else "$cur/$total"
+        val canPrevCh = curCh > 0
+        val canNextCh = curCh in 0 until chCount - 1
+        btnPrev.isEnabled = canPrevCh
+        btnNext.isEnabled = canNextCh
         val disabled = (0x66 shl 24) or (currentTheme.text and 0x00FFFFFF)
-        btnPrev.setTextColor(if (atStart) disabled else currentTheme.text)
-        btnNext.setTextColor(if (atEnd) disabled else currentTheme.text)
+        btnPrev.setTextColor(if (canPrevCh) currentTheme.text else disabled)
+        btnNext.setTextColor(if (canNextCh) currentTheme.text else disabled)
         // 底部状态栏：章节名 + 百分比 + 页码 + 进度条
         if (fullText.isEmpty()) {
             statusPage.text = ""
@@ -456,6 +459,15 @@ class ReaderActivity : AppCompatActivity() {
     private fun jumpToChapter(idx: Int) {
         if (idx !in chapters.indices) return
         jumpToChar(chapters[idx].start)
+    }
+
+    /** 按当前所在章节前后跳一章（delta = -1 上一章 / +1 下一章） */
+    private fun jumpChapterBy(delta: Int) {
+        if (chapters.size < 2) return
+        val curCh = chapters.indexOfLast { it.start <= readerView.currentPosition() }
+        val target = curCh + delta
+        if (target !in chapters.indices) return
+        jumpToChapter(target)
     }
 
     private fun jumpToBookmark(idx: Int) {
