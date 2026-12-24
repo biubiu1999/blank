@@ -363,8 +363,7 @@ class ReaderActivity : AppCompatActivity() {
         val total = maxOf(1, readerView.getPageCount())
         pageIndicator.text = "$cur/$total"
         // 章节导航按钮边界：无目录或只有一章时不可跳章；禁用态只压暗，不改主题色
-        val pos0 = readerView.currentPosition()
-        val curCh = chapters.indexOfLast { it.start <= pos0 }
+        val curCh = currentChapterIndex()
         val chCount = chapters.size
         navPageText.text = if (curCh >= 0) "第 ${curCh + 1}/$chCount 章" else "$cur/$total"
         val canPrevCh = curCh > 0
@@ -385,7 +384,7 @@ class ReaderActivity : AppCompatActivity() {
         val pct = (pos.toFloat() / fullText.length).coerceIn(0f, 1f)
         statusPage.text = "%.1f%%  %d/%d".format(pct * 100, cur, total)
         statusProgress.progress = (pct * 1000).toInt()
-        statusChapter.text = chapters.lastOrNull { it.start <= pos }?.title ?: ""
+        statusChapter.text = chapters.getOrNull(currentChapterIndex())?.title ?: ""
     }
 
     private fun toggleMenu() {
@@ -461,10 +460,31 @@ class ReaderActivity : AppCompatActivity() {
         jumpToChar(chapters[idx].start)
     }
 
+    /**
+     * 当前所在章节序号（0 起，无目录返回 -1）。
+     * 翻页模式下 currentPosition() 取的是"本页起始字符"，章节起点若落在本页内
+     * （上一章末尾的余行和本章标题同页），必须算作本章，否则跳章后会判定成上一章，
+     * 导致"下一章"再点无效。
+     */
+    private fun currentChapterIndex(): Int {
+        if (chapters.isEmpty()) return -1
+        val pos = readerView.currentPosition()
+        var idx = maxOf(0, chapters.indexOfLast { it.start <= pos })
+        if (!readerView.isScrollMode()) {
+            val starts = readerView.getStarts()
+            val pageStart = starts.getOrNull(readerView.getCurrentIndex()) ?: pos
+            val pageEnd = starts.getOrNull(readerView.getCurrentIndex() + 1) ?: fullText.length
+            val next = idx + 1
+            if (next in chapters.indices && chapters[next].start in pageStart until pageEnd) idx = next
+        }
+        return idx
+    }
+
     /** 按当前所在章节前后跳一章（delta = -1 上一章 / +1 下一章） */
     private fun jumpChapterBy(delta: Int) {
         if (chapters.size < 2) return
-        val curCh = chapters.indexOfLast { it.start <= readerView.currentPosition() }
+        val curCh = currentChapterIndex()
+        if (curCh < 0) return
         val target = curCh + delta
         if (target !in chapters.indices) return
         jumpToChapter(target)
