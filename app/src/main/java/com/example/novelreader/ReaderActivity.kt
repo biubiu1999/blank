@@ -42,6 +42,10 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var statusPage: TextView
     private lateinit var statusProgress: ProgressBar
 
+    // 章节导航游标：跳章后记目标章，用户手动翻动即清空回落到按位置判定
+    private var chapterCursor = -1
+    private var chapterJumping = false
+
     // 底部章节导航（上一章 / 下一章，随菜单显示）
     private lateinit var pageNavBar: View
     private lateinit var btnPrev: TextView
@@ -210,8 +214,8 @@ class ReaderActivity : AppCompatActivity() {
         })
 
         applyStyle()
-        readerView.onPageChanged = { updateIndicator() }
-        readerView.onScrollProgress = { updateIndicator() } // 手动拖动/惯性/自动滚动统一驱动状态栏
+        readerView.onPageChanged = { if (!chapterJumping) chapterCursor = -1; updateIndicator() }
+        readerView.onScrollProgress = { if (!chapterJumping) chapterCursor = -1; updateIndicator() } // 手动拖动/惯性/自动滚动统一驱动状态栏
         readerView.onDragEnd = { saveProgress() }           // 滚动拖动松手即落盘，防杀进程丢进度
         readerView.onTapCenter = { toggleMenu() }
         readerView.onTapEdge = { dir ->
@@ -341,6 +345,7 @@ class ReaderActivity : AppCompatActivity() {
         val charsPerLine = (availW / fontSizePx).toInt().coerceIn(8, 60)
         val linesPerPage = (availH / (fontSizePx * settings.lineHeight)).toInt().coerceIn(5, 80)
         val oldPos = readerView.currentPosition()
+        chapterCursor = -1 // 版式变了，章节游标作废，回落按位置判定
         loader.repaginate(fullText, charsPerLine, linesPerPage, availW, fontSizePx) { pg, lines, lineStarts ->
             readerView.setContent(pg, fullText.length)
             readerView.setLines(lines, lineStarts)
@@ -457,7 +462,16 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun jumpToChapter(idx: Int) {
         if (idx !in chapters.indices) return
-        jumpToChar(chapters[idx].start)
+        // 跳章期间用户并未主动翻动：抑制游标清空，落位后再记下目标章，
+        // 保证连续点击上一章/下一章能逐章走，而不是停在原页反复算同一目标
+        chapterJumping = true
+        try {
+            jumpToChar(chapters[idx].start)
+        } finally {
+            chapterJumping = false
+        }
+        chapterCursor = idx
+        updateIndicator()
     }
 
     /**
@@ -468,6 +482,8 @@ class ReaderActivity : AppCompatActivity() {
      */
     private fun currentChapterIndex(): Int {
         if (chapters.isEmpty()) return -1
+        // 刚跳章时以游标为准：跳过去的页可能以上一章余行为页首，纯按位置会判回上一章
+        if (chapterCursor in chapters.indices) return chapterCursor
         val pos = readerView.currentPosition()
         var idx = maxOf(0, chapters.indexOfLast { it.start <= pos })
         if (!readerView.isScrollMode()) {

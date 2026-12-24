@@ -218,7 +218,9 @@ class ReaderView @JvmOverloads constructor(
         if (k < 0) k = 0
         val lineH = fontSizePx * lineHeight
         scroller.forceFinished(true)
-        scrollY = (k * lineH).coerceIn(0f, maxScrollY)
+        // 与 drawScrollMode 的坐标基准保持一致（行 y = paddingTop + k*lineH - scrollY），
+        // 否则跳转后目标行会偏移一行，章节起点被判到上一章
+        scrollY = (paddingTop + k * lineH).coerceIn(0f, maxScrollY)
         invalidate()
     }
 
@@ -240,6 +242,14 @@ class ReaderView @JvmOverloads constructor(
     /** 当前阅读位置（字符偏移） */
     fun currentPosition(): Int {
         if (pageMode == 3 && maxScrollY > 0) {
+            // 滚动模式：按"当前首行"精确换算（行数据由 TxtLoader 预断行给出）。
+            // 旧实现按滚动比例折算全文偏移，误差可达几屏，导致章节判定滞后、
+            // 下一章/上一章按钮需要连点才生效。
+            if (lineStarts.isNotEmpty() && fontSizePx > 0f) {
+                val lineH = fontSizePx * lineHeight
+                val k = ((scrollY - paddingTop) / lineH).toInt().coerceIn(0, lineStarts.size - 1)
+                return lineStarts[k]
+            }
             val ratio = (scrollY / maxScrollY).coerceIn(0f, 1f)
             return (ratio * fullTextLength).toInt()
         }
